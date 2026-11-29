@@ -312,8 +312,25 @@ function pageLd(page: WikiPage, url: string, titles: Record<string, string>) {
   });
 }
 
+/** Radix the network and its token, the subject the homepage explains, named as the coin listings and its makers name it. */
+const RADIX = {
+  '@type': 'Thing',
+  '@id': `${SITE_URL}/#radix`,
+  name: 'Radix',
+  alternateName: ['Radix DLT', 'Radix crypto', 'XRD'],
+  description: 'A public layer-1 crypto network built for decentralized finance, whose native token is $XRD.',
+  url: SITE_URL,
+  sameAs: [
+    'https://www.radixdlt.com',
+    'https://www.coingecko.com/en/coins/radix',
+    'https://coinmarketcap.com/currencies/radix-protocol/',
+    'https://x.com/radixdlt',
+    'https://github.com/radixdlt',
+  ],
+};
+
 /**
- * The homepage as a WebPage about the wiki, whose main entity is the Latest News
+ * The homepage as a WebPage about Radix, whose main entity is the Latest News
  * list, and the wiki's corpus as a Dataset with the feeds it ships as. Each news
  * item points at the wiki page that covers it.
  */
@@ -331,7 +348,7 @@ function homepageLd(page: WikiPage | null, news: NewsItem[]) {
       name: SITE_NAME,
       description: SITE_DESCRIPTION,
       isPartOf: SITE_REFS.website,
-      about: SITE_REFS.organization,
+      about: RADIX,
       ...(page?.updatedAt && { dateModified: new Date(page.updatedAt).toISOString() }),
       ...(items.length && {
         mainEntity: {
