@@ -33,7 +33,7 @@ await insertPages(pages, 'contents/tech/core-concepts', 'Initial page');
 ### Content quality standards
 - **Voice** — `radix-studio/VOICE.md` §4 Essay
 - **Infobox first** — every page starts with an infobox block containing a `<table>` with key-value metadata
-- **A fact the tag declares goes in `metadata`, not the table** — a key in the tag path's `metadataKeys` (`src/lib/tags.ts`: an ecosystem page's status, category, website, X, Telegram, GitHub, team) is drawn as its own infobox row above the table, so the table carries only the facts no key covers; a table row with a declared key's label is hidden on the page
+- **A fact the tag declares goes in `metadata`, not the table** — a key in the tag path's `metadataKeys` (`src/lib/tags.ts`: an ecosystem page's status, category, network, website, X, Telegram, GitHub, team) is drawn as its own infobox row above the table, so the table carries only the facts no key covers; a table row with a declared key's label is hidden on the page
 - **Section structure** — Introduction → 2-3 body sections → External Links (all `<h2>`)
 - **Hyperlinked assertions** — every factual claim links to its source (`<a href="..." target="_blank" rel="noopener">`)
 - **Internal cross-links** — link to other wiki pages via relative paths (e.g., `<a href="/contents/tech/core-protocols/radix-engine" rel="noopener">`)
