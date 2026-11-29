@@ -28,7 +28,7 @@ export interface TagNode extends WikiNode {
 // moving a page would leave its status/licence/links in the JSON column but render
 // nothing, and `status` would stop being required on edit.
 const TOOL_METADATA_KEYS: MetadataKeyDefinition[] = [
-  { key: 'status', label: 'Status:', type: 'select', options: ['🟢 Active', '🟡 Testnet', '🟠 Dormant', '🔴 Closed'], required: true },
+  { key: 'status', label: 'Status:', type: 'select', options: ['🟢 Active', '🟢 Testnet', '🟠 Dormant', '🔴 Closed'], required: true },
   { key: 'website', label: 'Website:', type: 'url' },
   { key: 'github', label: 'GitHub:', type: 'url' },
   { key: 'x', label: 'X:', type: 'url' },
@@ -120,7 +120,7 @@ export const TAG_HIERARCHY: TagNode[] = [
     description: 'Projects building on Radix — DeFi protocols, NFT platforms, infrastructure, DAOs, and tooling, with status, team, and asset metadata.',
     metadataKeys: [
       { key: 'assets', label: 'Asset:', type: 'resource_address' },
-      { key: 'status', label: 'Status:', type: 'select', options: ['🟢 Active','🟡 Testnet','🟡 Pre-launch','🟠 In development','🟠 Dormant','🔴 Closed','🔴 Departed (pivoted off Radix)'], required: true },
+      { key: 'status', label: 'Status:', type: 'select', options: ['🟢 Active','🟢 Testnet','🟡 Pre-launch','🟠 In development','🟠 Dormant','🔴 Closed','🔴 Departed (pivoted off Radix)'], required: true },
       { key: 'category', label: 'Category:', type: 'select', options: ['DAO Platform', 'DeSci', 'Education', 'Finance', 'Gaming', 'Infrastructure', 'Launchpad', 'Media', 'NFT Platform', 'Oracle', 'Stablecoin', 'Staking', 'Studio', 'Token'], required: true },
       { key: 'founded', label: 'Founded:', type: 'date' },
       { key: 'website', label: 'Website:', type: 'url' },
