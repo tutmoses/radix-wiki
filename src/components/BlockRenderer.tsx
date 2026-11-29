@@ -255,8 +255,21 @@ export function infoboxHasContent(block: InfoboxBlock | null, metadata?: PageMet
   return getResourceAddressEntries(metadata, tagPath).length > 0 || factRows(metadata, tagPath).length > 0;
 }
 
+const factLabel = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&nbsp;| /g, ' ').trim().replace(/:$/, '').trim().toLowerCase();
+
+// A row of the infobox's own table that names a fact a metadata row already
+// shows is that fact twice, so the metadata row, the one that links into its
+// facet, is the one drawn. A table left with no rows goes with them.
+function withoutFactRows(html: string, labels: Set<string>): string {
+  if (!labels.size) return html;
+  const kept = html.replace(/<tr\b[^>]*>\s*<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>[\s\S]*?<\/tr>/gi, (row, label: string) => labels.has(factLabel(label)) ? '' : row);
+  return /<tr\b/i.test(kept) ? kept : kept.replace(/<table\b[\s\S]*?<\/table>/gi, '');
+}
+
 export function InfoboxSidebar({ block, title, metadata, tagPath, series, children }: { block: InfoboxBlock; title: string; metadata?: PageMetadata | null; tagPath?: string; series?: { title: string; href: string } | null; children?: ReactNode }) {
   const assetEntries = metadata && tagPath ? getResourceAddressEntries(metadata, tagPath) : [];
+  const facts = factRows(metadata, tagPath);
+  const labels = new Set(facts.map(row => factLabel(row.label)));
   // `series` is Wikipedia's {{Category main article}}, pointed from the article:
   // the tag path names the topic's main article, so every page in it opens onto
   // the one that defines it. Breadcrumbs already say where the page sits.
@@ -267,9 +280,9 @@ export function InfoboxSidebar({ block, title, metadata, tagPath, series, childr
           <AssetPriceBlockView block={{ id: `__asset_${entry.key}__`, type: 'assetPrice', resourceAddress: entry.value, showChange: true, showChart: true, chartTimeframe: '30d' }} />
         </div>
       ))}
-      <InfoboxFacts rows={factRows(metadata, tagPath)} link={Link} formatValue={factValue} />
+      <InfoboxFacts rows={facts} link={Link} formatValue={factValue} />
       {children}
-      {(block.blocks || []).map(b => <div key={b.id}>{renderBlockView(b)}</div>)}
+      {(block.blocks || []).map(b => <div key={b.id}>{renderBlockView(b.type === 'content' ? { ...b, text: withoutFactRows(b.text, labels) } : b)}</div>)}
     </InfoboxAside>
   );
 }
