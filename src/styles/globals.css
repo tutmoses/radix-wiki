@@ -483,7 +483,11 @@
   .card-banner-picture { object-fit: cover; transition-property: transform, translate, scale, rotate; transition-duration: 300ms; transition-timing-function: var(--default-transition-timing-function); :where(.group):hover & { scale: 105%; } }
 
   .page-card-body { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem; }
-  .page-card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-medium); transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke; transition-duration: var(--default-transition-duration); transition-timing-function: var(--default-transition-timing-function); .group:hover & { color: var(--color-accent); } }
+  /* The card's cover is its social card in short (`/og`): the picture or art at
+     2:1 rather than the bare 4:1 strip, the title in white over a scrim. */
+  .card-cover { position: relative; .card-banner { aspect-ratio: 2 / 1; } }
+  .card-cover-body { position: absolute; inset: auto 0 0 0; padding: 1.5rem 1rem 0.75rem; background: linear-gradient(to top, rgba(0,0,0,0.65), transparent); }
+  .page-card-title { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--text-h4); line-height: var(--leading-tight); font-weight: var(--font-weight-semibold); color: var(--color-white); text-shadow: 0 2px 8px rgba(0,0,0,0.5); }
   .page-card-snippet { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: var(--text-small); color: var(--color-text-muted); }
   .page-card-meta { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-top: 0.25rem; }
 

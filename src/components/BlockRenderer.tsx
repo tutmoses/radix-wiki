@@ -53,14 +53,20 @@ import { OCISWAP_API } from '@/lib/radix/config';
 import { ociswapPrice, type Price } from '@/lib/radix/price';
 
 // ========== PAGE CARD ==========
-/** A page card's banner: the page's own image, or the art its page is headed with. */
-export function PageThumb({ page }: { page: Pick<WikiPage, 'title' | 'tagPath' | 'bannerImage'> }) {
+/**
+ * A page card's cover, the short form of its social card (`/og`): the page's
+ * own image, or the art its page is headed with, and its title over it.
+ */
+export function PageThumb({ page, children }: { page: Pick<WikiPage, 'title' | 'tagPath' | 'bannerImage'>; children: ReactNode }) {
   return (
-    <CardBanner
-      seed={page.title + page.tagPath}
-      style={page.bannerImage ? undefined : bannerPalette(page.tagPath)}
-      picture={page.bannerImage && <Image src={page.bannerImage} alt="" fill className="card-banner-picture" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />}
-    />
+    <div className="card-cover">
+      <CardBanner
+        seed={page.title + page.tagPath}
+        style={page.bannerImage ? undefined : bannerPalette(page.tagPath)}
+        picture={page.bannerImage && <Image src={page.bannerImage} alt="" fill className="card-banner-picture" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />}
+      />
+      <div className="card-cover-body">{children}</div>
+    </div>
   );
 }
 
@@ -72,9 +78,8 @@ const PageCard = memo(function PageCard({ page }: { page: WikiPage }) {
   return (
     <Link href={href} className="group">
       <div className="page-card">
-        <PageThumb page={page} />
+        <PageThumb page={page}><span className="page-card-title">{page.title}</span></PageThumb>
         <div className="page-card-body">
-          <span className="page-card-title">{page.title}</span>
           {(() => { const snippet = page.snippet ?? describe(openingText(page.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
           <div className="page-card-meta">
             <small className="row text-text-muted"><Clock size={12} />{relativeTime(page.updatedAt, now, AGO)}</small>

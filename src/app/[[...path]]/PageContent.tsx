@@ -413,14 +413,11 @@ function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filte
           {pages.length > 0 && (
             <div className="category-grid">
               {pages.map(p => (
-                <Link key={p.id} href={pagePath(p.tagPath, p.slug)}>
+                <Link key={p.id} href={pagePath(p.tagPath, p.slug)} className="group">
                   <div className="page-card">
-                    <PageThumb page={p} />
+                    <PageThumb page={p}><h3 className="page-card-title">{p.title}</h3></PageThumb>
                     <div className="page-card-body">
-                      <div className="spread">
-                        <h3 className="m-0!">{p.title}</h3>
-                        {p.metadata?.status && <span>{p.metadata.status}</span>}
-                      </div>
+                      {p.metadata?.status && <small className="text-text-muted">{p.metadata.status}</small>}
                       {(() => { const snippet = (p.metadata as Record<string, string> | null)?.excerpt || p.snippet || describe(openingText(p.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
                     </div>
                   </div>
