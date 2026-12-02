@@ -181,9 +181,8 @@ export interface SubcategorySummary {
 }
 
 /**
- * Feeds a category actually publishes. Browser auto-discovery was the only way to
- * reach these, which is no way at all for a reader who wants the weekly by mail
- * or in a reader. Blog-only for now because it is the only tag path with a feed.
+ * Feeds a category actually publishes, linked because browser auto-discovery is no
+ * way for a reader who wants the weekly by mail or in a reader.
  */
 const CATEGORY_FEEDS: Record<string, { href: string; label: string }[]> = {
   blog: [
@@ -356,7 +355,7 @@ export function HomepageView({ page, news = [], isEditing }: { page: WikiPage | 
 /**
  * `noun` names what the category holds – a board of ideas creates an Idea, not a Page.
  * Straight to the editor: the slug comes from the title there, in the one field that
- * edits it. This used to ask for the slug first and then show that field again.
+ * edits it.
  */
 export function NewPageControl({ tagPath, noun = 'Page' }: { tagPath: string; noun?: string }) {
   const { isAuthenticated } = useAuth();
@@ -568,9 +567,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
   );
 
   // A category's section index sits where a table of contents sits: after the
-  // lead, before the body. On a hub that had grown to nine blocks it was
-  // otherwise the last thing on the page — the navigation for 33 tutorials
-  // parked below the resource directory nobody scrolls to.
+  // lead, before the body, so a long hub does not park it below everything else.
   const leadEnd = mainBlocks.findIndex(b => b.type === 'content') + 1;
   const main = (
     <div className="page-main-content stack">

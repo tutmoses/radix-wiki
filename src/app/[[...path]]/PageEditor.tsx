@@ -123,7 +123,7 @@ function MetadataFields({ metadataKeys, metadata, onChange, invalidKeys = [] }: 
     onChange({ ...metadata, [key]: value });
   };
 
-  // A person or a date shows even when empty: hidden behind "More fields", nobody found how to take a card or say when it lands.
+  // A person or a date shows even when empty, or nobody finds how to take a card or say when it lands.
   const primary = metadataKeys.filter(k => k.required || k.type === 'user' || k.type === 'date' || metadata[k.key]?.trim());
   const hiddenCount = metadataKeys.length - primary.length;
   const visible = showAll ? metadataKeys : primary;
@@ -341,7 +341,7 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
       return refuse(`Missing required metadata: ${unfilled.map(k => k.label).join(', ')}.`);
     }
     // A new page always POSTs: the route gives a slug that is already taken a
-    // suffix, where a PUT would have overwritten the page holding it. An edit
+    // suffix, where a PUT would overwrite the page holding it. An edit
     // names the version it opened, so a save made meanwhile is a 409 to reload
     // from rather than an edit silently written over. A taken slug is an edit
     // the reader can make and save again; only a reload fixes a page that moved.

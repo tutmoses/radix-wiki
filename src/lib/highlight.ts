@@ -44,7 +44,6 @@ async function highlightAtomicBlock(block: AtomicBlock): Promise<AtomicBlock> {
 }
 
 export async function highlightBlocks(blocks: Block[]): Promise<Block[]> {
-  // Same container walk as html.ts and three other files; the async twin of it
-  // is `mapBlockTreeAsync` from `wiki-formant/blocks`.
+  // The async container walk, `mapBlockTreeAsync` from `wiki-formant/blocks`.
   return mapBlockTreeAsync(blocks, b => highlightAtomicBlock(b as AtomicBlock) as Promise<Block>, BLOCK_SHAPE);
 }

@@ -37,11 +37,10 @@ export function processHtml(html: string, citedRefs?: Set<number>, used?: Set<st
  */
 export function processBlocks(blocks: Block[], reserved: string[] = []): Block[] {
   // Shared across content blocks so citation `id="cite-n"` targets, and heading
-  // ids, are unique doc-wide: two blocks with the same heading minted the same id.
+  // ids, are unique doc-wide, even when two blocks share a heading.
   const citedRefs = new Set<number>();
   const used = new Set(reserved);
-  // The container walk is `mapBlockTree` from `wiki-formant/blocks`. It was
-  // written out here, and in four other files in this repo.
+  // The container walk is `mapBlockTree` from `wiki-formant/blocks`.
   return mapBlockTree(
     blocks,
     b => (b.type === 'content' && typeof b.text === 'string' ? { ...b, text: processHtml(b.text, citedRefs, used) } : b),

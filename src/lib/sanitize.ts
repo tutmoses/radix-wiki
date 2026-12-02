@@ -75,7 +75,7 @@ const sanitizeHtml = createHtmlSanitizer({
  * every `<T>` in a Rust signature.
  *
  * Runs server-side on the way to the renderer and the editor, never on write,
- * so it covers rows stored before it existed and no sanitiser ships to the client.
+ * so it covers every stored row and no sanitiser ships to the client.
  */
 export function sanitizePage<T extends { content: unknown; metadata?: unknown }>(page: T): T {
   const { content, metadata } = page;

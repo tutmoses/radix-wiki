@@ -18,5 +18,4 @@ export function checklistProgress(content: unknown): Progress | null {
   return items.length ? { done: items.filter(li => li.includes('data-checked="true"')).length, total: items.length } : null;
 }
 
-/** "3 of 5 done" */
 export const progressLabel = ({ done, total }: Progress) => `${done} of ${total} done`;

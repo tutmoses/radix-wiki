@@ -4,9 +4,7 @@ import type { NextConfig } from 'next';
 import { contentSecurityPolicy, withWikiDefaults } from 'wiki-formant/headers';
 
 // Content-Security-Policy (STRUCTURE.md S9): the shared base from
-// `wiki-formant/headers`, with this origin's own source lists. Verified against
-// home, article pages with embeds/images, and the wallet-connect init before
-// flipping from Report-Only. img-src stays `https:`-broad because published
+// `wiki-formant/headers`, with this origin's own source lists. img-src stays `https:`-broad because published
 // articles embed arbitrary hosts; frame-src too, on purpose – EMBED_HOSTS in
 // src/lib/embed.ts decides which embeds survive, so the policy need not
 // repeat it. connect-src covers the Radix Gateway + wallet Connect Relay (both

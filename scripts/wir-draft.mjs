@@ -1,8 +1,6 @@
 // scripts/wir-draft.mjs — the skeleton for a week's recap.
 //
-// The rubrics that make a series legible were absent because producing them by hand
-// every Sunday is work, and the essay is the part that wants the attention. This
-// builds the frame from what the database already knows: the ledger reading, the
+// Builds the frame from what the database already knows: the ledger reading, the
 // repository reading, the wiki pages that actually changed this week, and empty
 // blocks for the parts only a person can write.
 //
@@ -33,8 +31,7 @@ await withClient(async (client) => {
   const dev = d >= 0 ? devs[d] : null;
   const devPrior = d > 0 ? devs[d - 1] : null;
 
-  // Pages that actually changed in the window. These are the internal links the
-  // recap was failing to carry, and they are already sitting in the database.
+  // Pages that actually changed in the window: the recap's internal links.
   const { rows: touched } = await client.query(
     `SELECT id, title, "tagPath" AS tag_path, slug, "updatedAt" AS updated_at, "createdAt" AS created_at
        FROM "WikiPage"

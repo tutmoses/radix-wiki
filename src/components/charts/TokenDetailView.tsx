@@ -49,10 +49,10 @@ interface WikiPageRef {
 type Row = [label: string, value: ReactNode];
 
 /**
- * Holders as the table shows them. A validator holds the $XRD staked with it, and 59 of the
- * 100 largest $XRD holders were validators in September 2026, so a validator gets the name
- * the validator table shows. An account or component shows the name its own metadata gives
- * it, such as the Hyperlane Warp Route's 700m $XRD, and stays an address without one.
+ * Holders as the table shows them. A validator holds the $XRD staked with it, and most of the
+ * largest $XRD holders are validators, so a validator gets the name the validator table
+ * shows. An account or component shows the name its own metadata gives it, such as the
+ * Hyperlane Warp Route's 700m $XRD, and stays an address without one.
  */
 async function holderRows(holders: TokenHolders, supply: number | undefined): Promise<HolderRow[]> {
   const stats = holders.top.some((h) => h.address.startsWith('validator_')) ? await getNetworkStats().catch(() => null) : null;

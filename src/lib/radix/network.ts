@@ -36,8 +36,8 @@ export const getNetworkStats = chartsCache('radix-network-stats-v5', 300,
   async (): Promise<NetworkStats> => {
     const set = await getValidatorSet();
     // Read at the directory's state version, so the epoch and state version /charts prints
-    // are the ones every figure beside them was read at. A supply that did not arrive throws:
-    // this used to publish 0 beside a real epoch.
+    // are the ones every figure beside them was read at. A supply that did not arrive throws
+    // rather than publish 0 beside a real epoch.
     const xrd = (await entityDetailsAt([XRD_ADDRESS], set.stateVersion, 'xrd-entity')).get(XRD_ADDRESS);
     const xrdSupply = num(xrd?.details?.total_supply);
     if (xrdSupply <= 0) throw new GatewayUnavailableError('/state/entity/details', 'xrd-entity');

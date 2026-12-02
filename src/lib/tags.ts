@@ -68,8 +68,7 @@ export const TAG_HIERARCHY: TagNode[] = [
         // No `mainArticle`: History of Radix is this category's hub article (the
         // empty slug), not a topic its pages are part of. It traces the protocol's
         // lineage and says nothing about the workshops and hackathons filed here,
-        // so inheriting it down the trail put "Part of a series on History of
-        // Radix" on 18 event pages it does not cover.
+        // so it must not head them as a series.
         description: 'A chronological record of Radix milestones — conferences, hackathons, mainnet upgrades, and pivotal community moments.',
         metadataKeys: [
           { key: 'attendees', label: 'Attendees:', type: 'text'},
@@ -224,7 +223,6 @@ function resolveTagPath(pathSegments: string[]): TagPathContext {
   };
 }
 
-// Convenience wrappers
 export const findTagByPath = (pathSegments: string[]): TagNode | null => resolveTagPath(pathSegments).node;
 export const isValidTagPath = (pathSegments: string[]): boolean => resolveTagPath(pathSegments).isValid;
 /** A tag path's display name: its declared name, else its last segment unslugged. */

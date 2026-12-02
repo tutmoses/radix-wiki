@@ -19,9 +19,7 @@ interface BreadcrumbsProps {
   path: string[];
   /**
    * The final crumb's label, where the path ends in a page slug.
-   * `findTagByPath` resolves category segments but returns null for a slug,
-   * which left the last crumb showing a de-hyphenated slug ("cerberus
-   * consensus") instead of the page title.
+   * `findTagByPath` resolves category segments but returns null for a slug.
    */
   leafTitle?: string;
   /** A trailing mode crumb — Edit, History, Create. Not a destination. */

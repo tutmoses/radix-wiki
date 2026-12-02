@@ -22,8 +22,7 @@ async function getXrdBalance(address: string): Promise<number> {
 
 /**
  * What a balance check found. An unread balance is its own outcome, never a
- * balance of zero: that told the holder of 100,000 $XRD, while the Gateway was
- * not answering, that they held none and were short by 50,000.
+ * balance of zero, so a Gateway outage never tells a holder they hold none.
  */
 export type BalanceCheck =
   | { status: 'allowed'; balance: number }

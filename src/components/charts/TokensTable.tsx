@@ -48,7 +48,7 @@ const COLUMNS: Column<TokenRow>[] = [
     cellClass: t => (t.change24h === undefined ? undefined : t.change24h >= 0 ? 'text-success' : 'text-error'),
     cell: t => (t.change24h === undefined ? '—' : `${t.change24h >= 0 ? '+' : ''}${formatPercent(t.change24h)}`),
   },
-  // OciSwap's pools only: on 13 October 2026 it counted $25 of $XRD volume where CoinGecko, across every venue, counted $18.7K.
+  // OciSwap's pools only, a fraction of $XRD volume across every venue.
   { k: 'volume24h', label: 'OciSwap vol. 24h', className: 'text-right hidden-mobile', num: t => t.volume24h ?? 0, cell: t => formatUsd(t.volume24h) },
 ];
 

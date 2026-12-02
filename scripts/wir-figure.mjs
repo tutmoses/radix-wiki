@@ -44,8 +44,7 @@ const signed = (n) => (n == null || !isFinite(n) ? '' : `${n > 0 ? '+' : '−'}$
 /**
  * The largest week-over-week stake move by a single validator, from the stored top-25.
  *
- * The active set is capped at 100 and its membership barely moves — it was the same 100
- * validators and the same 188 registrations across 16 and 23 August 2026 — so a count of
+ * The active set is capped at 100 and its membership barely moves, so a count of
  * it publishes a constant with "no change" written beside it. The stake inside the set is
  * what actually moves, and the biggest mover is usually the week's story.
  */
@@ -61,8 +60,7 @@ function biggestStakeMove(snap, prior, gapDays) {
     if (was.has(address)) consider(address, stake - was.get(address), false);
   }
   // A validator that fell out of the top 25 now holds no more than the 25th does, so its
-  // fall is at least the gap to that line. Skipping it hid WEFT's 131m exit in October 2026
-  // behind a 36m gain, and the figure called the gain the week's biggest move.
+  // fall is at least the gap to that line; skipping it would hide a large exit behind a smaller gain.
   const floor = Math.min(...snap.top25.map((r) => r[1]));
   for (const [address, stake] of prior.top25) {
     if (!now.has(address)) consider(address, floor - stake, true);

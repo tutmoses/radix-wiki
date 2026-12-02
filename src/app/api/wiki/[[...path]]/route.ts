@@ -128,9 +128,8 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
 
       // The same rule getRecentPages applies server-side: a listing that names a
       // path gets that path, hidden or not; one that names none is asking what
-      // changed on the wiki, and the answer to that is article space. Without
-      // it the recent-pages widget re-fetched here on hydration and put the
-      // maintenance log back on top of the server-rendered list.
+      // changed on the wiki, and the answer to that is article space, or the
+      // recent-pages widget's hydration re-fetch would put the maintenance log on top.
       const where = { siteId: '', tagPath: tagPath ?? { notIn: store.hidden } };
 
       if (q) {
@@ -172,8 +171,7 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
 
     if (parsed.type === 'invalid') return errors.notFound('Invalid path');
 
-    // The teaching 404: this is the answer an agent that guessed a `.md` URL
-    // gets, and `Page not found` gave it nothing to retry from.
+    // The teaching 404: the answer an agent that guessed a `.md` URL gets, with something to retry from.
     const noPage = (where: string) => teachingNotFound(
       `No page at "${where}".`,
       {
@@ -195,13 +193,11 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
 
     // Only the wiki's own rows answer here. The app routes (charts, stats,
     // a token's detail) parse with the homepage's empty
-    // tagPath and slug, and used to fall through to the homepage row below:
-    // /charts.md served the homepage's markdown with a 200.
+    // tagPath and slug, and would otherwise fall through to the homepage row below.
     if (parsed.type !== 'homepage' && parsed.type !== 'category' && parsed.type !== 'page') {
       return noPage(path?.join('/') ?? '');
     }
 
-    // Homepage or specific page
     const row = await store.get(parsed.tagPath, parsed.slug);
     const page = row && await withAuthor(row);
 
@@ -247,15 +243,11 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
     if (mdSuffix || wantsMarkdown(request)) {
       // `wiki-formant/http`, shared with the other twins. The TTL is passed
       // through rather than taken from the helper's default: this wiki caches
-      // its twins for 60s where caper and acuiq2 cache theirs for an hour, and
-      // reconciling that is a separate decision from removing the third copy of
-      // the content type.
+      // its twins for 60s where caper and acuiq2 cache theirs for an hour.
       //
       // The validator is the page's own revision, so a recrawl of an unchanged
       // page costs a 304 instead of a block resolve and a markdown render. The
-      // twin is the most recrawled URL a page has and it was the one surface
-      // here serving no ETag at all — it only ever 304'd where the edge
-      // happened to synthesise a Last-Modified for it.
+      // twin is the most recrawled URL a page has.
       const { headers, unchanged } = twinHeaders(request, [page.tagPath, page.slug, page.version, page.updatedAt], page.updatedAt.toUTCString(), pageTag(page.tagPath, page.slug));
       if (unchanged) return unchanged;
       const md = pageToMarkdown({
@@ -341,7 +333,7 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
 
     // Only the wiki's own rows take a write, as GET answers only them: the app
     // routes (/charts, /stats, …) parse with the homepage's empty tagPath and
-    // slug, and a PUT to one of them saved that row instead.
+    // slug, so a PUT to one would otherwise save that row.
     if (parsed.type !== 'homepage' && parsed.type !== 'category' && parsed.type !== 'page') return errors.notFound('Invalid path');
 
     const auth = await requireAuth(request, { type: 'edit', tagPath: parsed.tagPath });

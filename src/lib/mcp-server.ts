@@ -42,9 +42,8 @@ const RESOURCES: McpResource[] = [
     name: `${SITE_NAME} LLM Briefing`,
     description: 'Narrative briefing document with investment thesis, technical overview, and page index.',
     mimeType: 'text/plain',
-    // Built in-process rather than fetched from `${SITE_URL}/llms.txt`, which
-    // would be a round trip out of the datacentre to reach a function in the
-    // same process, and null whenever the deploy it called was cold or down.
+    // Built in-process: fetching `${SITE_URL}/llms.txt` would leave the datacentre
+    // and answer null whenever that deploy was cold or down.
     read: () => buildLlmsTxt(),
   },
   {
@@ -146,8 +145,7 @@ const segmentsOf = (raw: string) => raw.replace(/^https?:\/\/[^/]+/, '').split(/
 // Writes forward to the REST wiki API carrying the caller's bearer token, so
 // ROLA auth, $XRD balance gating, locked/author-only checks, block validation,
 // semver bumping, the revision entry, and cache revalidation all stay in the
-// one handler that already owns them. Nothing about the write path is
-// reimplemented here — this is a transport, not a second implementation.
+// one handler that already owns them: this is a transport.
 
 /** The caller's bearer token, or the teaching refusal that names the login flow. */
 function signedIn(request: Request): string {

@@ -12,9 +12,8 @@
 // `sync` is idempotent and safe to run at any time: it compares against what is
 // already stored and writes nothing when the rendering is already correct. That
 // content-equality guard is the point — a sentinel would only prove a nav block
-// exists, not that it says the right thing. The hand-written chain broke silently
-// three times (sweeps 202 and 224 found it weeks later) because every anchor in a
-// stale nav still resolves 200.
+// exists, not that it says the right thing, and every anchor in a stale nav still
+// resolves 200.
 
 import { uid, infobox, AUTHOR_ID, isLockedPage, esc, meta, withClient, readPage, storeFor, writeRevision } from './wiki-utils.ts';
 import { RECAP_PREFIX, SERIES_SLUG, issueLabel, scoreline } from '../src/lib/week-in-review.ts';
@@ -41,24 +40,22 @@ function weekLabel(iso) {
 }
 
 // Sentinel for finding an existing nav block. Colon-free on purpose: the visible
-// label gained an issue number ("…series, Issue #9:"), and a sentinel carrying the
-// old trailing colon stopped matching what sync itself had just written, so every
-// run appended a second nav instead of rewriting the first.
+// label ends on an issue number ("…series, Issue #9:"), and a sentinel with the
+// colon would miss it and append a second nav.
 const NAV_MARK = 'Radix Week in Review series';
 const LEGACY_FOOTER = /is a knowledge and community hub/i;
 const FEED_PATH = '/week-in-review.xml';
 
 // A run of 16 characters with nowhere to break: an address, a URL, a hash, a field
-// name. Outside <code> one is as wide as it is long, and they held both ledger tables
-// at 1,068 and 1,471px in a 425px column. `&` and `;` end a run, so an entity is never
-// counted into one or cut in half.
+// name. Outside <code> one is as wide as it is long and widens the ledger tables past
+// their column. `&` and `;` end a run, so an entity is never counted into one or cut in half.
 const LONG_TOKEN = /[^\s<>()[\],&;]{16,}/g;
 
 /** A ledger state string, ready for the page. State strings are HTML: the routine writes
- *  entities, links and code into them, and the render path sanitises them. All but
- *  `openNote` were escaped, so the ledger showed `&rsquo;` and `<a href=` as text.
- *  The one thing added is <code> around a long token, where the address rule lets it
- *  break, leaving any trailing full stop or colon outside. */
+ *  entities, links and code into them, and the render path sanitises them; escaping
+ *  them would show `&rsquo;` and `<a href=` as text. The one thing added is <code>
+ *  around a long token, where the address rule lets it break, leaving any trailing
+ *  full stop or colon outside. */
 function html(s) {
   let inCode = 0;
   return String(s ?? '').split(/(<[^>]+>)/).map((seg) => {
@@ -80,8 +77,7 @@ function navHtml(prev, next, issue) {
   if (prev) parts.push(`<a href="/blog/${prev.slug}" rel="noopener">← Previous: ${esc(prev.label)}</a>`);
   if (next) parts.push(`<a href="/blog/${next.slug}" rel="noopener">Next: ${esc(next.label)} →</a>`);
   parts.push(`<a href="/blog/${SERIES_SLUG}" rel="noopener">All recaps</a>`);
-  // The feed was reachable only by browser auto-discovery, which is no route at all
-  // for a reader who wants the series in a reader or forwarded to their mail.
+  // Browser auto-discovery is no route for a reader who wants the series in a reader or by mail.
   parts.push(`<a href="${FEED_PATH}" rel="noopener">Subscribe</a>`);
   const mark = issue ? `${NAV_MARK}, ${issueLabel(issue)}:` : `${NAV_MARK}:`;
   const nav = `<hr><p><strong>${mark}</strong> ${parts.join(' \u00b7 ')}</p>`;
@@ -189,8 +185,7 @@ function renderIndex(state, recaps) {
       `<h2>Open predictions</h2>` +
       // A standing caveat over the whole table — why a check cannot be run at all,
       // rather than what one claim now reads. Held in state, not hand-written onto
-      // the block: the run that added the halt note in September wrote it straight
-      // into the rendered HTML and the next sync would have silently deleted it.
+      // the block, which the next sync would silently overwrite.
       (state.openNote ? `<p id="halt-and-scoring">${html(state.openNote)}</p>` : '') +
       (openRows.length
         ? table(['Claim', 'Who', 'Due by', 'How it gets checked', 'Recorded'], openRows)
@@ -335,8 +330,7 @@ async function sync(client, stateOverride) {
   console.log(`${DRY ? '[dry] ' : ''}Done. ${wrote} page(s) to write, ${ok} already correct.`);
 }
 
-/** Does this thing already have a page? The recap's internal links fell from 15 to 4
- *  because names that HAVE pages were written as plain text. */
+/** Does this thing already have a page? A name that has one is linked, not written as plain text. */
 async function resolve(client, names) {
   let hit = 0;
   for (const name of names) {

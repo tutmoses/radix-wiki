@@ -2,9 +2,7 @@
 //
 // `parsePath` names each of these with a type; this table is what that type
 // means everywhere else — the route's metadata, its sitemap row, and the Live
-// Data list in llms.txt. Three copies of the same nine facts had already
-// drifted: /charts carries one description in its meta tag and another in
-// llms.txt, and nobody has said which is right.
+// Data list in llms.txt.
 
 import { SITE_NAME } from '@/lib/site';
 
@@ -47,8 +45,7 @@ export const SITEMAP_PAGES = Object.values(STATIC_PAGES).filter(p => p.path && p
 
 /**
  * `parsePath`'s dispatch, the other direction: a URL path back to the type that
- * names it. Keying the table by that type is what lets this be derived rather
- * than written out a fourth time — add a row above and the route parses itself.
+ * names it, derived from the table: add a row above and the route parses itself.
  */
 export const STATIC_PATH_TYPES = new Map(
   Object.entries(STATIC_PAGES).filter(([, p]) => p.path).map(([type, p]) => [p.path, type]),
@@ -57,7 +54,7 @@ export const STATIC_PATH_TYPES = new Map(
 /**
  * Articles served at the site root instead of under their category: the legal
  * pages, at the addresses every sibling site uses and a directory listing pins.
- * The row keeps its tag path, so the API, MCP and history address it as before;
+ * The row keeps its tag path, so the API, MCP and history address it by that;
  * `pagePath` hands out the short address and the proxy retires the long one.
  */
 export const ROOT_ARTICLES = new Map([

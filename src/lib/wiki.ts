@@ -79,8 +79,7 @@ export async function withAuthors(rows: StoredRow[]): Promise<WikiPage[]> {
 export const withAuthor = async (row: StoredRow): Promise<WikiPage> => toWikiPage(row, await authorsOf([row.authorId]));
 
 /** A day, matching the catch-all page's `revalidate`: a page takes the shortest
- *  revalidate of any cache it reads, so a minute here re-rendered every article each
- *  minute. Writes bust the pages they change (`revalidatePage`), so the day is only a
+ *  revalidate of any cache it reads. Writes bust the pages they change (`revalidatePage`), so the day is only a
  *  backstop. Everything also carries `wiki`, which a bulk rewrite busts whole. */
 const WIKI_TAG = 'wiki';
 const CACHE_OPTS = { tags: [WIKI_TAG], revalidate: 86400 };
@@ -103,7 +102,7 @@ export const routeTags = (tags: string | readonly string[]) => cacheTagHeaders([
  * Expires what an edit to a page changes: the page at each of `slugs`, and every
  * category above it up to the homepage, since each one lists or counts what it
  * holds. A page's tags reach every route that read it, so the rest of the wiki
- * stays cached. Busting `wiki` instead re-rendered all of it on every edit.
+ * stays cached rather than re-rendering on every edit.
  */
 export function revalidatePage(tagPath: string, ...slugs: string[]) {
   const segments = tagPath ? tagPath.split('/') : [];
@@ -198,7 +197,6 @@ export const getValidatorPages = cached('getValidatorPages',
   },
 );
 
-/** The newest Radix Week in Review recap. */
 /** Every event a page tags for the chart marks (`metadata.chartEvents`), oldest first. */
 export const getNetworkEvents = cached('getNetworkEvents',
   async (): Promise<NetworkEvent[]> => {
@@ -232,10 +230,8 @@ export const getCategoryPages = cached('getCategoryPages', listCategory, tagPath
 export const getSiblingPages = cached('getSiblingPages', (tagPath: string) => listCategory(tagPath));
 
 /**
- * Title-only refs for everything under a category. A subcategory card used to
- * carry a page *count* and nothing else, which made a section index a page of
- * cards leading to more cards; with the titles it holds, the card is the index
- * and every article is one hop from the category it lives in.
+ * Title-only refs for everything under a category. With the titles it holds, a
+ * subcategory card is the index and every article is one hop from its category.
  */
 export const getSubtreeRefs = cached('getSubtreeRefs', (tagPath: string) => store.subtree(tagPath), tagPath => [pageTag(tagPath)]);
 
@@ -368,12 +364,9 @@ const META_VALUE_MAX = 500;
 /**
  * Metadata as a *listing* may carry it: declared keys only, each bounded.
  *
- * `metadata` is a free-form JSON column, and one page had the sweep
- * routine writing 327 KB of run state into it. Passed straight through, that
- * single row made `list_pages`, `get_recent_changes` and `search_wiki` each
- * answer with roughly 350 KB — around 90k tokens, on the three calls an agent
- * makes before anything else — and published internal operational notes to
- * anonymous MCP callers.
+ * `metadata` is a free-form JSON column, and a sweep routine keeps hundreds of KB
+ * of run state in one page's. Passed straight through, it would bloat every
+ * listing an agent calls first and publish internal notes to anonymous MCP callers.
  *
  * Which keys a page shows is a schema question the tag hierarchy already
  * answers, so ask it. The cap is the backstop for a declared key that grows.

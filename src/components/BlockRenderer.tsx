@@ -12,8 +12,7 @@ import { AGO, useNow } from '@/lib/now';
 import { formatDay, relativeTime } from 'wiki-formant/freshness';
 import { findTagByPath } from '@/lib/tags';
 // codeTabs / columns / linkGrid / references / stats / banner are
-// `wiki-formant/block-views`, shared with caper, which had written all six
-// character for character — the class names included. The SWITCH stays here:
+// `wiki-formant/block-views`, shared with caper. The SWITCH stays here:
 // the block union is this repo's, so a new type has to be a compile error
 // rather than a silent blank.
 import {
@@ -309,8 +308,6 @@ const ContentBlockView = memo(function ContentBlockView({ html }: { html: string
 });
 
 function TipJarBlockView({ block }: { block: TipJarBlock }) {
-  // `useCopy` from `wiki-formant/react`. The version here had no rejection
-  // handler, so a denied clipboard left the button saying "Copied".
   const { copied, copy } = useCopy();
   const { address, isValid } = tipAddress(block.address);
 
@@ -347,7 +344,7 @@ const BANNER_META: Record<BannerVariant, { message: string; icon: LucideIcon; po
 };
 
 /** One quotation, attributed. Quoting a person is the cheapest way a recap can
- *  carry a voice that is not its own, and it was being typed as plain prose. */
+ *  carry a voice that is not its own. */
 function renderBlockView(block: Block | AtomicBlock): React.ReactNode {
   switch (block.type) {
     case 'stats': return <StatsView items={block.items} columns={block.columns ?? 4} />;

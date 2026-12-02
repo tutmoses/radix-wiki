@@ -10,7 +10,7 @@ import { treeSitemap } from 'wiki-formant/sitemap';
 import { NOT_HIDDEN, getAssetPages } from '@/lib/wiki';
 
 // Rendered per request, never `revalidate`: Vercel never regenerates a metadata
-// route's ISR prerender, so an hourly sitemap froze at each deploy (STRUCTURE.md S13).
+// route's ISR prerender, so an hourly sitemap would freeze at each deploy (STRUCTURE.md S13).
 export const dynamic = 'force-dynamic';
 
 const HIGH_PRIORITY_PATHS = ['contents/tech/research', 'contents/tech/releases', 'contents/tech/core-protocols', 'contents/tech/core-concepts'];
@@ -24,8 +24,7 @@ function pagePriority(tagPath: string): number {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Hidden paths are wiki-internal: the maintenance log keeps its URL but is
-  // not article space, and at several rewrites a day it also dated every
-  // category above it as changed today.
+  // not article space, and its rewrites would date every category above it as changed.
   const [pages, assetPages] = await Promise.all([
     prisma.wikiPage.findMany({
       where: { tagPath: NOT_HIDDEN },
@@ -39,8 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // third-party API call behind every sitemap fetch.
   const tokenAddresses = Object.keys(assetPages).filter(a => a.startsWith('resource_'));
 
-  // The root tag is the homepage, already the first row — as a category it
-  // came out a second time, at `${SITE_URL}/`.
+  // The root tag is the homepage, already the first row.
   const categoryPaths = tagPaths().filter(t => t.path && !t.hidden).map(t => t.path);
 
   // The homepage moves when any page does. A lastmod that reads "now" on every
@@ -48,11 +46,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // with it — so the static routes below carry none rather than a fake one.
   const latest = pages[0]?.updatedAt ?? new Date();
 
-  // Only pages that can be indexed belong here. The text indexes and the two
-  // feeds were listed too, and Search Console filed all five under "crawled,
-  // currently not indexed" — the one thing a sitemap row can do for a document
-  // that is not a page. Each stays discoverable where it was found before:
-  // the feeds are <link rel="alternate"> in the layout, and llms.txt is the
+  // Only pages that can be indexed belong here: Search Console files a text index or
+  // feed as "crawled, currently not indexed". The feeds are <link rel="alternate"> in the layout, and llms.txt is the
   // address every agent tries first.
   return [
     { url: SITE_URL, lastModified: latest, changeFrequency: 'daily', priority: 1 },

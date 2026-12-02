@@ -1,8 +1,7 @@
 // src/app/api/charts/snapshot/route.ts – one week's on-chain reading, for scripts/network-snapshot.mjs
 //
-// This route exists so the weekly snapshot and /charts share one implementation. A .mjs
-// script calling the Gateway itself would need its own fee parser, and a second fee parser
-// is exactly how /charts came to publish the stored fee instead of the charged one.
+// This route exists so the weekly snapshot and /charts share one implementation, and one
+// fee parser.
 
 import { NextResponse } from 'next/server';
 import { getNetworkStats } from '@/lib/radix/network';

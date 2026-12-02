@@ -78,8 +78,7 @@ const SPECS = [
   })),
 ];
 
-// The strip/wrap transform is kit.figureBlock — this script used to carry its own
-// copy, which is how the border colour here and the kit's could have drifted apart.
+// The strip/wrap transform is kit.figureBlock, so the border colour cannot drift from the kit's.
 function figureHtml(s) {
   const figure = figureBlock(svgOf(s.file).svg.trim(), {
     marker: s.marker,

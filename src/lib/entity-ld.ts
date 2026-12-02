@@ -2,10 +2,8 @@
 //
 // Maps the per-tag-path infobox metadata declared in tags.ts onto schema.org
 // entities. Those keys (assets/status/founded/website/github/license/…) are the
-// richest structured data on any wiki page, and until now rendered only as an
-// untyped <table>: a parser could read the prose but could not tell that
-// /ecosystem/radixscan describes an Organization founded in 2023 with a known
-// website and X handle.
+// richest structured data on any wiki page; typed, they tell a parser that
+// /ecosystem/radixscan describes an Organization with a founding year, website and X handle.
 //
 // Two outputs, deliberately separate:
 //   articleType() – what the PAGE is (TechArticle for developer docs, …)
@@ -149,7 +147,7 @@ export function aboutEntity(
     };
   }
 
-  // Ecosystem projects: the largest typed set on the wiki (140 pages).
+  // Ecosystem projects: the largest typed set on the wiki.
   if (root === 'ecosystem') {
     const category = categoryLabel(md.category) || undefined;
     return {

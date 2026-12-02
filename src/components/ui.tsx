@@ -6,7 +6,6 @@ import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type H
 import { QRCodeSVG } from 'qrcode.react';
 import { cn } from '@/lib/utils';
 
-// Button
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';
 

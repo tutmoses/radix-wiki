@@ -11,8 +11,7 @@ export const SITE_DESCRIPTION = 'RADIX Wiki is a community-edited encyclopedia t
 
 // The wiki as schema.org names it: `@id` references to the Organization and
 // WebSite nodes `site.graph` states once on every page. Each
-// Article and collection points at these rather than restating the nodes, which
-// had been declared twice and had already parted on the logo.
+// Article and collection points at these rather than restating the nodes.
 export const SITE_REFS = siteRefs(SITE_URL);
 
 // The X account, as the social cards, the JSON-LD `sameAs`, the footer, llms.txt,

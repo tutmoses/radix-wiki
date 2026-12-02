@@ -50,8 +50,7 @@ export interface TokenDetail extends Omit<TokenSummary, 'price' | 'change24h'> {
 /** Single GET against the OciSwap public API. Returns parsed JSON, or null. */
 const ociswap = <T>(path: string, label: string) => fetchJson<T>(`${OCISWAP_API}${path}`, {}, label);
 
-// OciSwap's token objects carry no TVL. /charts sorted its token table by a `tvl` field
-// that was empty on every row until September 2026.
+// OciSwap's token objects carry no TVL.
 function parseOciToken(t: any): TokenSummary | null {
   const address = t?.address ?? t?.resource_address;
   if (!address || typeof address !== 'string') return null;
@@ -77,8 +76,7 @@ type OciTokenList = { data?: unknown[]; tokens?: unknown[] } & unknown[];
 
 /**
  * OciSwap's 100 highest-ranked tokens, less the ones nobody traded. Its API ignores sort
- * parameters, so this is one list for every page: /charts fetched 50 and /charts/tokens 100,
- * and their top tens differed.
+ * parameters, so this is one list for every page and their top tens agree.
  */
 export const TOP_TOKENS_LIMIT = 100;
 
@@ -86,19 +84,16 @@ async function _fetchTopTokens(): Promise<TokenSummary[]> {
   const data = await ociswap<OciTokenList>(`/tokens?limit=${TOP_TOKENS_LIMIT}`, 'top-tokens');
   const items = Array.isArray(data?.data) ? data.data : Array.isArray(data?.tokens) ? data.tokens : Array.isArray(data) ? data : null;
   // Thrown rather than returned, so the cache keeps no failure and no caller reads
-  // "OciSwap did not answer" as "no token traded": an empty list 404'd every
-  // traded token's page and told /charts/tokens "0 of 100 traded".
+  // "OciSwap did not answer" as "no token traded", which would 404 every traded token's page.
   if (!items) throw new Error('OciSwap did not answer /tokens');
   return items
     .map(parseOciToken)
-    // A quoted price with no trading behind it is a stale artifact, not a price. This
-    // is what put xLINK at $670bn (and a $6.5tn market cap) atop the table on zero volume.
+    // A quoted price with no trading behind it is a stale artifact, not a price.
     .filter((t): t is TokenSummary => t !== null && t.price > 0 && (t.volume24h ?? 0) > 0);
 }
 
-/** A route revalidates at the shortest cache it reads, so these hold 15 minutes, not one:
- *  at 60s every token page was re-rendered and rewritten each minute. The browser fetches
- *  live prices for itself. */
+/** A route revalidates at the shortest cache it reads, so these hold 15 minutes, not one,
+ *  or every token page re-renders each minute. The browser fetches live prices for itself. */
 const TOKEN_REVALIDATE = 900;
 
 /** The traded tokens; rejects when OciSwap does not answer, so a caller says so rather than showing none. */
@@ -170,8 +165,8 @@ async function _getTokenDetailRaw(address: string): Promise<TokenDetail | null> 
   const entity = ledger?.items?.[0];
   if (!summary && !entity) {
     // Only the ledger can say a resource does not exist: OciSwap answers 404 for an address
-    // it has never seen. When neither source answered, a returned null was cached and served
-    // ASTRL's page as a 404 on 17 September 2026. Thrown, so the cache keeps no failure.
+    // it has never seen. When neither source answers it throws, so the cache keeps no failure
+    // and never serves a real token's page as a 404.
     if (!ledger) throw new GatewayUnavailableError('/state/entity/details', 'token-detail');
     return null;
   }
@@ -189,7 +184,7 @@ async function _getTokenDetailRaw(address: string): Promise<TokenDetail | null> 
     price,
     volume24h: summary?.volume24h,
     // A circulating value above the whole ledger supply at the same price is impossible, and
-    // OciSwap quoted one for hWBTC in September 2026: $717K against 0.0056 tokens worth $336.
+    // OciSwap does quote one.
     marketCap: summary?.marketCap && summary.marketCap <= summary.price * totalSupply * 1.01 ? summary.marketCap : undefined,
     kind: details?.type === 'NonFungibleResource' ? 'Non-fungible' : 'Fungible',
     totalSupply: totalSupply > 0 ? totalSupply : undefined,
@@ -214,7 +209,7 @@ interface TokenHolder {
   /**
    * The name the holder gives itself in its own on-ledger metadata, such as a dApp's
    * component. Only a self-declared name: the wiki does not attribute private or treasury
-   * accounts to their owners (v4.5.0 of the Radix Foundation page dropped that tracing as not privacy conscious).
+   * accounts to their owners, as not privacy conscious.
    */
   name?: string;
 }
@@ -283,8 +278,8 @@ async function _fetchDexStats(): Promise<DexStats> {
   // Thrown rather than returned, so the cache keeps no failure for its five minutes.
   if (!d) throw new Error('OciSwap did not answer /statistics');
   // $XRD-denominated throughout: the native unit needs no price oracle to be true later.
-  // A week's volume above the 24B maximum supply is Ociswap mispricing a pool, not trade:
-  // on 13 September 2026 it reported 11 quadrillion XRD on 1,296 swaps. NaN serialises as null.
+  // A week's volume above the 24B maximum supply is Ociswap mispricing a pool, not trade.
+  // NaN serialises as null.
   const volume = num(d?.volume?.xrd?.['7d']);
   return {
     volume7dXrd: volume > XRD_MAX_SUPPLY ? NaN : volume,

@@ -11,8 +11,8 @@
 //
 // The checkout copy also carries a block `next dev` writes and re-adds — an
 // instruction to coding agents about this repo's Next.js version — which means
-// nothing to a visiting agent and was being published here. It is cut on the
-// way out rather than from the file, because the file regrows it. The X account
+// nothing to a visiting agent. It is cut on the way out rather than from the file,
+// because the file regrows it. The X account
 // section is added on the way out too, from `X`, so its wording is the one
 // llms.txt and the MCP instructions carry, and so is the feedback invitation.
 

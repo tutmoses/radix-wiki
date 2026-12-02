@@ -3,8 +3,7 @@
 // The recap slugs, the issue numbering, the scored prediction record and the
 // Network Weekly page the figures come from are read by the app (feed, page
 // furniture, /charts) and by the scripts that write them, which import them from
-// here, so this module stays free of Prisma. It used to mirror them, and nothing checked that
-// the copies agreed.
+// here, so this module stays free of Prisma.
 
 export const SERIES_SLUG = 'week-in-review';
 export const RECAP_PREFIX = 'week-in-review-';

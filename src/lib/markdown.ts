@@ -23,7 +23,6 @@ import { activityLabel } from '@/lib/radix/metrics';
 import type { Block, AtomicBlock } from '@/types/blocks';
 import { BLOCK_SHAPE } from '@/lib/block-utils';
 
-// The shared inline converter, aliased so the block renderers below read unchanged.
 const inline = inlineToMarkdown;
 
 type ResolvedPage = { title: string; tagPath: string; slug: string };
@@ -87,10 +86,8 @@ export function blocksToMarkdown(blocks: Block[]): string {
 /**
  * A complete markdown document: YAML frontmatter + body. `last_verified` is
  * the freshness signal an agent actually needs, so it rides in the
- * frontmatter alongside the usual title/url/updated.
- *
- * The frontmatter itself is `wiki-formant/markdown` – this was the third
- * hand-rolled YAML builder in the workspace and the second in this repo.
+ * frontmatter alongside the usual title/url/updated. The frontmatter itself is
+ * `wiki-formant/markdown`.
  */
 export function pageToMarkdown(page: {
   title: string;

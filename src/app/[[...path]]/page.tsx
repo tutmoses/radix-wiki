@@ -62,8 +62,7 @@ export async function generateStaticParams() {
 export const dynamicParams = true;
 // A day, not a minute: every API write busts the pages it changes (`revalidatePage`
 // in lib/wiki.ts, called from the wiki routes), so an edit shows at
-// once and the timer only backstops. At 60s every article was re-rendered
-// and rewritten to ISR each minute. `CACHE_OPTS` in lib/wiki.ts must match, or its
+// once and the timer only backstops. `CACHE_OPTS` in lib/wiki.ts must match, or its
 // shorter revalidate pins the page back down.
 export const revalidate = 86400;
 
@@ -75,8 +74,7 @@ const NOINDEX_ROBOTS = { index: false, follow: true, googleBot: { index: false, 
 /**
  * A token has a page when the wiki lists it: OciSwap's traded tokens, which the
  * tables link, and those an article documents. Any other `resource_` address is
- * a 404, where each one used to render, and keep, a page of its own. While
- * OciSwap does not answer, the list is unknown rather than empty, so the page
+ * a 404. While OciSwap does not answer, the list is unknown rather than empty, so the page
  * renders and the ledger alone decides whether the resource exists.
  */
 async function isListedToken(address: string) {
@@ -158,7 +156,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (parsed.type === 'edit' || parsed.type === 'history') {
     const label = parsed.type === 'edit' ? 'Edit' : 'Revision history';
     return {
-      // The layout's template adds the site name; carrying it here doubled it.
+      // The layout's template adds the site name.
       title: label,
       description: `${label} view on RADIX Wiki.`,
       robots: NOINDEX_ROBOTS,
@@ -219,9 +217,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** Keys that generator scripts park in `metadata` and nothing in the app ever reads.
  *  `state` is the wiki-maintenance-log sweep's own store — backlog, run history,
- *  per-source records — and it had grown past half a megabyte. Every prop of a client
- *  component is serialized into the page's RSC payload, so a reader was downloading
- *  the entire run history in order to look at the ten rows the page renders.
+ *  per-source records — and can run past half a megabyte. Every prop of a client
+ *  component is serialized into the page's RSC payload, so a reader would download
+ *  the entire run history to look at the ten rows the page renders.
  *  Stripped on the display path only; the edit path keeps the raw row, so a save
  *  round-trips the state intact. */
 const NON_RENDER_METADATA = ['state'];
@@ -431,10 +429,8 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   const parsed = parsePath(path);
 
   // `searchParams` is deliberately NOT awaited here. It is a dynamic API, and
-  // touching it anywhere in this render marks the whole route dynamic — which
-  // it was: every article re-rendered from the database on every request while
-  // `generateStaticParams` prebuilt a manifest nothing ever read and
-  // `revalidate` governed a cache nothing ever wrote. Three branches out of a
+  // touching it anywhere in this render marks the whole route dynamic, and every
+  // article re-renders from the database on every request. Three branches out of a
   // dozen actually read a query string, so each awaits it for itself and the
   // rest prerender. Any new `await searchParams` above a branch undoes this for
   // the whole wiki; check `next build` still reports this route as SSG.
@@ -470,7 +466,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
 
   // Every editor gets the stored row, cleaned but undecorated, as an article's
   // does below. The processed row carries heading anchors, resolved page lists
-  // and highlighted code, and the homepage editor saved all three back.
+  // and highlighted code, which a save would write back.
   if (parsed.type === 'edit' && !parsed.tagPath && !parsed.slug) {
     const page = await getHomepage();
     return <HomepageView page={page && sanitizePage(page)} isEditing={true} />;
@@ -512,7 +508,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
       );
     }
     // Pages filed directly here, and only those: the section cards list what
-    // each subcategory holds, so a container no longer flattens its subtree into
+    // each subcategory holds, so a container does not flatten its subtree into
     // a second grid beneath them. Count, sort, facets, letter and cards are
     // `wiki-formant/category`, the view miow's wikis draw too.
     const { sort, total, pages, filters, letter, facets, letters, clearHref, sections: allSubcategories } = await categoryView(
@@ -526,8 +522,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     const mainArticle = !hub && tag?.mainArticle ? await getPageRef(tag.mainArticle) : null;
 
     // An article that links every one of its own subsections is already the
-    // index, and the card grid under it is the same navigation twice — which is
-    // what /developers looked like once its lead grew a stepper. The rail
+    // index, and the card grid under it is the same navigation twice. The rail
     // carries the tree either way. A hub that routes to only some of its
     // sections keeps the grid, so navigation is never silently lost.
     const routedByHub = !!hub && visibleChildren.length > 0
@@ -550,8 +545,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
 
   if (parsed.type === 'history') {
     const data = await getPageHistory(parsed.tagPath, parsed.slug);
-    // No page, no history. The empty view answered 200 for any slug at all, and
-    // Search Console filed the revision views of deleted pages as soft 404s.
+    // No page, no history: an empty view answering 200 for any slug is a soft 404.
     if (!data) notFound();
     // The homepage's own history is `''`/`''` — the same call, told to head itself
     // "Homepage History" and to reach the root API route.
@@ -577,7 +571,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   const page = parsed.suffix === 'edit' ? rawPage && sanitizePage(rawPage) : await withProcessedContent(rawPage);
   let related: RelatedPages = { pages: [], sharedFacet: null };
   if (page && parsed.suffix !== 'edit') {
-    // No prev/next beside it: no section stores an order, so "next" was the next
+    // No prev/next beside it: no section stores an order, so "next" would be the next
     // title or date in a set, and See also already walks that set by relevance
     // (STRUCTURE.md S12, one home per lateral move).
     const siblings = (await getSiblingPages(parsed.tagPath)).filter(p => p.slug !== parsed.slug);

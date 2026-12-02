@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
       where: {
         OR: [
           { displayName: { contains: q, mode: 'insensitive' } },
-          // A whole address only: a prefix match let `?q=` grow a prefix one character
+          // A whole address only: a prefix match would let `?q=` grow a prefix one character
           // at a time into the full address that `shortAddress` exists to withhold.
           { radixAddress: q.toLowerCase() },
         ],

@@ -1,7 +1,6 @@
 // src/components/charts/EntityIcon.tsx – a token's or validator's icon, or its initial
 //
-// Icons are whatever URL an issuer put in its metadata, and five of the /charts top
-// twenty were dead in October 2026: their alt text spilled across the name beside them.
+// Icons are whatever URL an issuer put in its metadata, and many are dead.
 // The name is always printed next to the icon, so the image is decorative (alt="") and a
 // missing or broken one falls back to the name's first letter.
 

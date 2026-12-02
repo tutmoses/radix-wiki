@@ -41,14 +41,13 @@ export const SERVER_INFO = { name: 'radix-wiki', version: serverManifest.version
 
 type McpToolSpec = {
   name: string;
-  /** Human-facing label. 2025-06-18 promoted this out of `annotations`. */
+  /** Human-facing label, top-level per the 2025-06-18 MCP spec. */
   title: string;
   description: string;
   inputSchema: ToolSchema;
   /**
    * Required, not optional. Without these every tool looks alike, so a client
-   * deciding what to auto-approve cannot tell `get_page` from `edit_page` —
-   * and this manifest shipped eleven tools, four of which write, carrying none.
+   * deciding what to auto-approve cannot tell `get_page` from `edit_page`.
    */
   annotations: ToolAnnotations;
   /** Write tools require `Authorization: Bearer <ROLA JWT>`. */

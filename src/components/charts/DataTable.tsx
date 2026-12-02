@@ -1,8 +1,7 @@
 // src/components/charts/DataTable.tsx — The sortable table behind every /charts list.
 //
-// Tokens and validators had a table each: same wrapper, same `#` column, same
-// header state machine, same empty row, differing only in their columns. A
-// column now carries its own header, comparator and cell; the rest lives here.
+// A column carries its own header, comparator and cell; the wrapper, `#` column,
+// header state machine and empty row live here.
 
 'use client';
 

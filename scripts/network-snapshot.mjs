@@ -11,12 +11,9 @@
 //   node scripts/network-snapshot.mjs announce <id> <impressions> <likes> <replies>
 //
 // Ledger data comes from /api/charts/snapshot rather than the Gateway directly, so this
-// script and /charts share one parser. A second fee parser is how /charts came to publish
-// the stored validator fee instead of the charged one, for months, across 59% of staked
-// $XRD. Override the origin with SNAPSHOT_ORIGIN=http://localhost:3000 when testing.
+// script and /charts share one parser. Override the origin with SNAPSHOT_ORIGIN=http://localhost:3000 when testing.
 //
-// `capture-dev` is the other half of the same week: the recap read the ledger every week
-// and never read the code, which is half the ecosystem missing. It parks repository
+// `capture-dev` is the other half of the same week, the code beside the ledger. It parks repository
 // activity beside the ledger series in the same state blob, through the authenticated
 // `gh` CLI (5,000 req/hr). Anything that fails is recorded as an error on that repo and
 // the rest of the capture still lands: a rate limit must never cost the week its reading.
@@ -35,8 +32,7 @@ const [mode, ...rest] = process.argv.slice(2);
 const DRY = process.argv.includes('--dry-run');
 
 // Two years of scalars, for both series; the validator sets and the append-only lists
-// stay short. The maintenance log reached 384 KB of content and 710 KB of state by not
-// doing this.
+// stay short.
 const WEEKS_MAX = 104, TOP_MAX = 12, ANNOUNCE_MAX = 26;
 const SHOWN = 12;
 
@@ -255,9 +251,8 @@ await withClient(async (client) => {
 
   } else if (mode === 'capture') {
     // The route is ISR-cached, and the first hit after a quiet spell is served the stale copy
-    // while it regenerates: on 2026-09-13 that stored a reading 45 hours old under a correct-
-    // looking epoch. `capturedAt` is stamped by the route, so refuse anything older than ten
-    // minutes and ask again once the regeneration has landed.
+    // while it regenerates, which can be hours old. `capturedAt` is stamped by the route, so
+    // refuse anything older than ten minutes and ask again once the regeneration has landed.
     const origin = process.env.SNAPSHOT_ORIGIN || 'https://radix.wiki';
     let reading;
     for (let attempt = 1; ; attempt++) {

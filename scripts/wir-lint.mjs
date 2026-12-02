@@ -1,10 +1,7 @@
 // scripts/wir-lint.mjs — the Week in Review's preflight.
 //
-// Nine issues were published before anyone measured them, and the measurements were
-// unflattering: internal links fell from 15 a week to 4, two of sixteen block types
-// were ever used, H2 casing flipped between issues, and the recurring rubrics that
-// make a series legible did not exist. None of that is visible while writing, and
-// all of it is countable. This is the count, run before publishing and again after.
+// Link counts, block vocabulary, H2 casing and the recurring rubrics are invisible
+// while writing and countable after. This is the count, run before publishing and again after.
 //
 //   node scripts/wir-lint.mjs <slug>          # lint a published recap
 //   node scripts/wir-lint.mjs --file <json>   # lint a draft block array
@@ -25,9 +22,8 @@ const args = process.argv.slice(2);
 
 // ---------------------------------------------------------------- thresholds
 //
-// Every number here was set from the measured corpus, not from taste. The link
-// floor is the March issues' worst week; the budgets are the point at which a
-// rubric stops being scannable.
+// Every number here was set from the measured corpus, not from taste. The budgets
+// are the point at which a rubric stops being scannable.
 const RULES = {
   minInternalLinks: 8,      // distinct wiki articles, series furniture excluded
   minOutboundLinks: 12,
@@ -61,11 +57,9 @@ const words = (s) => (s ? s.split(/\s+/).filter(Boolean).length : 0);
  *
  * Both halves matter. A link stored as `{ id, label, url }` -- the ReferenceItem
  * shape, one field off -- is DROPPED by `LinkGridView`, so the group renders as a
- * heading with no pills and the page looks merely sparse. Written as
- * `href="${l.href}"` this function turned that into the literal string
- * `href="undefined"`, which matches no scheme and so counted toward neither the
- * internal nor the outbound floor: the lint ran green over a rubric whose links
- * were all dead. Blocks written straight to the database never meet
+ * heading with no pills and the page looks merely sparse; interpolated as
+ * `href="undefined"` it would count toward neither floor and the lint would pass
+ * a rubric of dead links. Blocks written straight to the database never meet
  * `validateBlocks`, which rejects exactly this, so the lint is the only pass
  * that sees them.
  */
@@ -168,8 +162,7 @@ function lint(name, blocks) {
   req(a.h2.length >= RULES.minSections, `only ${a.h2.length} <h2> sections (min ${RULES.minSections})`);
   req(a.figures >= RULES.minFigures, 'no figure — every issue ships illustrated');
 
-  // Casing drifted between issues (sentence case in one, Title Case in the next).
-  // Pick one per issue; mixed casing inside one page is the actual defect.
+  // One casing per issue; mixed casing inside one page is the defect.
   const titleCased = a.h2.filter((h) => /\s/.test(h) && h.split(/\s+/).slice(1).filter((w) => /^[A-Z]/.test(w) && w.length > 3).length >= 2);
   adv(titleCased.length === 0 || titleCased.length === a.h2.length,
     `mixed <h2> casing: ${titleCased.length} of ${a.h2.length} are Title Case — pick one`);
@@ -178,8 +171,7 @@ function lint(name, blocks) {
   req(!/—/.test(a.html), 'em dash present (VOICE.md: en dash, every surface)');
   req(!/ /.test(a.html.replace(/&nbsp;/g, '')), 'literal U+00A0 present');
 
-  // --- block vocabulary. Two of sixteen types were ever used; the rubrics above
-  // have first-class blocks and a hand-rolled <ul> of sources is the tell.
+  // --- block vocabulary. The rubrics above have first-class blocks; a hand-rolled <ul> of sources is the tell.
   adv(a.types.has('references'), 'sources are hand-rolled HTML — use a `references` block');
   adv(a.quotes > 0 || a.types.has('testimonial'), 'no quotation — a week with no voice but the editor\'s is unusual');
   adv(a.types.has('linkGrid'), '`Everything else` is prose — a `linkGrid` block groups it and stays scannable');

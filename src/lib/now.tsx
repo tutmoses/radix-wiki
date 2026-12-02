@@ -1,9 +1,8 @@
 // src/lib/now.tsx — the clock a server-rendered "43m ago" is computed against.
 //
 // Read inside a 'use client' render, `Date.now()` is one value when the HTML is
-// rendered and another when the browser hydrates it — and an ISR page is
-// hydrated minutes after it was rendered, so "43m ago" met "44m ago" and React
-// threw #418 on the homepage for every visitor. The route reads the clock once
+// rendered and another when the browser hydrates it, minutes later on an ISR page,
+// so "43m ago" meets "44m ago" and React throws #418. The route reads the clock once
 // on the server and provides it here; the RSC payload that carries it was made
 // in the same render as the HTML, so hydration sees the same value.
 

@@ -60,7 +60,6 @@ export function RadixProvider({ children }: { children: React.ReactNode }) {
       .then(sessionChecked);
   }, [setSession, sessionChecked]);
 
-  // Load Radix DApp Toolkit
   useEffect(() => {
     if (typeof window === 'undefined' || rdtRef.current) return;
 

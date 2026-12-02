@@ -73,7 +73,7 @@ function pageLine(p: { title: string; tagPath: string | null; slug: string | nul
  *
  * Aggregated over exactly the rows the document projects. The maintenance log
  * is rewritten several times a day and appears in none of them, so counting it
- * moved the llms ETag and re-sent a document that had not changed a byte.
+ * would move the ETag of an unchanged document.
  */
 async function corpusValidators() {
   const agg = await prisma.wikiPage.aggregate({ _count: true, _max: { updatedAt: true }, where: CORPUS_WHERE });
@@ -193,11 +193,8 @@ content programmatically. No browser or wallet extension required.
  * The compact agent-facing map of the wiki: preamble, recently updated pages,
  * per-section counts, category links.
  *
- * A builder rather than a route body because the MCP `llms.txt` resource used
- * to serve this document by fetching its own production URL over HTTP – a
- * network round-trip out of the datacentre and back, to reach a function in
- * the same process, which also meant a cold or failing deploy served the
- * resource as null.
+ * A builder rather than a route body so the MCP `llms.txt` resource calls it
+ * in-process rather than fetching its own production URL.
  */
 export async function buildLlmsTxt(): Promise<string> {
   const [recent, counts] = await Promise.all([

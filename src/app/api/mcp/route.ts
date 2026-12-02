@@ -17,8 +17,7 @@ export const GET = () => mcpGet(`${SITE_URL}/AGENTS.md`);
 
 // The budget is declared on the config (`MCP_RATE_LIMIT` from wiki-formant/rate-limit, in @/lib/mcp-server) and
 // enforced by `mcpResponse`: the JSON-RPC refusal, the pre-parse ordering and
-// the headroom headers are one decision shared with the other agent surfaces,
-// not four transcriptions of it.
+// the headroom headers are one decision shared with the other agent surfaces.
 export async function POST(request: NextRequest) {
   return mcpResponse(request, serverConfig(request));
 }

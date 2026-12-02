@@ -15,7 +15,7 @@ interface UptimePage extends GatewayPage {
   validators?: { items?: { address: string; proposals_made?: number; proposals_missed?: number }[] };
 }
 
-/** An epoch lasts five minutes: mainnet ran 288 between midnight on 13 and 14 September 2026. */
+/** An epoch lasts five minutes: mainnet runs 288 a day. */
 const EPOCH_MS = 5 * 60_000;
 const WEEK_MS = 7 * 86_400_000;
 
@@ -34,8 +34,8 @@ export interface Validator {
   isActive: boolean;
   /**
    * The owner's locked stake in $XRD. The vault holds stake units, each worth more $XRD every
-   * epoch as rewards accrue; publishing the unit count showed Jazzer9F's 1.87m $XRD as 1.52m
-   * on 15 September 2026. Unset when the unit supply could not be read.
+   * epoch as rewards accrue, so the unit count understates it. Unset when the unit supply
+   * could not be read.
    */
   ownerStake?: number;
   /** The validator's stake-unit resource: what a staker holds in place of the $XRD they staked. */
@@ -67,8 +67,7 @@ function parseValidator(item: any, ledger: LedgerState): Parsed | null {
   const currentEpoch = Number(ledger.epoch) || 0;
 
   // The charged fee lives at the top level; `state.validator_fee_factor` is the stored
-  // substate value, which is not rewritten when a fee change takes effect. Reading the
-  // stored one made /charts show DefiPlaza at 0% while it charges 100%.
+  // substate value, which is not rewritten when a fee change takes effect.
   const stored = num(state.validator_fee_factor);
   const effective = item?.effective_fee_factor?.current?.fee_factor;
   const fee = effective == null ? stored : num(effective);

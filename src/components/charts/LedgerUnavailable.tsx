@@ -5,8 +5,7 @@ import { getLedgerStatus } from '@/lib/radix/network';
 
 /**
  * The honest rendering of an unreadable ledger. Every number on /charts is derived from
- * `/state/*`, and when those refuse, the alternative to this panel is a page of zeros —
- * which is what /charts showed for the six days after mainnet halted on 31 August 2026.
+ * `/state/*`, and when those refuse, the alternative to this panel is a page of zeros.
  * The stamp is real even then, so it is worth printing: it says how far back the last
  * agreed round is, which is the reader's actual question.
  */

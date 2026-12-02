@@ -3,19 +3,15 @@
 // The channel, the item skeleton, the XML escaping, the headers and the
 // validators a poller revalidates against (`feedResponse`: an ETag off the XML,
 // Last-Modified off the build date, and the 304) are `wiki-formant/feed`,
-// shared with the other two wikis, which had written the
-// same 47 of 64 lines — including, verbatim, the comment explaining why the
-// apostrophe escapes numerically.
+// shared with the other two wikis.
 //
 // What stays here is the walk — a switch over this repo's block union, where a
 // new block type is a compile error until it is handled — and the rules
-// /blog.xml, /week-in-review.xml and /api/announce had each written for
-// themselves: which blog rows, in what order, as items, under which channel,
+// /blog.xml, /week-in-review.xml and /api/announce share: which blog rows, in what order, as items, under which channel,
 // and how a recap is numbered.
 //
-// One behaviour changes in adopting it. `lastBuildDate` now comes from the
-// newest item rather than `new Date()`, which this file stamped on every
-// request — telling every poller the feed had changed when it had not.
+// `lastBuildDate` comes from the newest item rather than `new Date()`, which
+// would tell every poller the feed had changed when it had not.
 
 import type { Block, AtomicBlock } from '@/types/blocks';
 import { pageUrl } from '@/lib/utils';

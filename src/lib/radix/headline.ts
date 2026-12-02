@@ -1,7 +1,6 @@
 // src/lib/radix/headline.ts – the /charts numbers in one sentence, for the link preview.
 //
-// A shared /charts link used to unfurl as the word "Charts". This puts the last day's
-// transactions and the $XRD price on the card, from the same cached reads the page uses.
+// Puts the last day's transactions and the $XRD price on the card, from the same cached reads the page uses.
 
 import { getLedgerDays } from './activity';
 import { getTopTokens } from './tokens';

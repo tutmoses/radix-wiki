@@ -20,8 +20,8 @@ export function formatCompact(n: number, opts: { prefix?: string; suffix?: strin
 }
 
 /**
- * A token amount: compact from a thousand up, four significant figures below. At two
- * decimals hWBTC's supply of 0.0056 read as 0.01 and every one of its holders as 0.00.
+ * A token amount: compact from a thousand up, four significant figures below, so a
+ * fractional supply and its holders do not round to 0.00.
  */
 export function formatAmount(n: number): string {
   return Math.abs(n) >= 1e3 ? formatCompact(n) : n.toLocaleString('en-US', { maximumSignificantDigits: 4 });
