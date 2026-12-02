@@ -111,7 +111,6 @@
   --color-code-tabs-bg: #1e2228;
   /* The /charts canvas reads these two by name: its axis labels and grid, and the series is accent. */
   --color-chart-axis: #8b8fa3;
-  --color-telegram: #2aabee;
   --text-h1: 1.8rem;
   --text-h2: 1.6rem;
   --text-h3: 1.4rem;
@@ -925,45 +924,6 @@
     display: flex; align-items: center; justify-content: center; padding-inline: 0.25rem;
   }
   .notification-badge-failed { border: 1px solid var(--color-error); background-color: var(--color-surface-2); color: var(--color-error); }
-
-  /* ===== WEBHOOKS ===== */
-  /* /settings holds the panel the bell's dropdown used to: one bordered column. */
-  .settings-panel { max-width: var(--container-xl); overflow: hidden; border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); }
-  .webhook-content { display: flex; flex: 1; flex-direction: column; overflow-y: auto; }
-  .webhook-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding-block: 2rem; font-size: var(--text-small); color: var(--color-text-muted); }
-  .webhook-list { display: flex; flex-direction: column; }
-  .webhook-row { display: flex; align-items: flex-start; gap: 0.5rem; border-bottom: 1px solid; border-color: var(--color-border-muted); padding: 0.625rem 0.75rem; }
-  .webhook-actions { display: flex; justify-content: center; border-top: 1px solid; border-color: var(--color-border-muted); padding-block: 0.5rem; }
-  .webhook-form { display: flex; flex-direction: column; gap: 0.75rem; border-top: 1px solid; border-color: var(--color-border-muted); padding: 0.75rem; }
-  .webhook-event-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
-  .webhook-event-option {
-    display: flex; cursor: pointer; align-items: center; gap: 0.375rem; border-radius: var(--radius); border: 1px solid var(--color-border-muted); padding: 0.375rem 0.5rem; color: var(--color-text-muted); transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke; transition-duration: var(--default-transition-duration); transition-timing-function: var(--default-transition-timing-function);
-    &:hover { border-color: var(--color-accent); color: var(--color-text); }
-  }
-  .webhook-event-active { border-color: var(--color-accent); background-color: var(--color-accent-muted); color: var(--color-accent); }
-  .webhook-secret { display: flex; flex-direction: column; gap: 0.25rem; border-bottom: 1px solid; border-color: var(--color-border-muted); background-color: var(--color-accent-muted); padding: 0.625rem 0.75rem; }
-  .webhook-secret-value { flex: 1; overflow-x: auto; border-radius: var(--radius); background-color: var(--color-surface-0); padding: 0.25rem 0.5rem; font-family: var(--font-mono); font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
-  .webhook-divider { border-top: 1px solid; border-color: var(--color-border-muted); }
-
-  /* ===== TELEGRAM ===== */
-  .telegram-section { display: flex; flex-direction: column; }
-  .telegram-connect { display: flex; justify-content: center; padding-block: 1rem; }
-  .telegram-pending { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 1rem 0.75rem; }
-  .telegram-deep-link {
-    display: flex; align-items: center; gap: 0.375rem; border-radius: var(--radius-md); background-color: var(--color-telegram); padding: 0.5rem 1rem; font-size: var(--text-small); font-weight: var(--font-weight-medium); color: var(--color-white); transition: opacity var(--default-transition-duration) var(--default-transition-timing-function);
-    &:hover { opacity: 0.9; }
-  }
-  .telegram-subs { display: flex; flex-direction: column; gap: 0.25rem; padding-inline: 0.75rem; padding-bottom: 0.75rem; }
-  .telegram-subscribe-btn {
-    display: flex; cursor: pointer; align-items: center; gap: 0.375rem; border-radius: var(--radius-md); padding: 0.5rem 0.75rem; font-size: var(--text-small); font-weight: var(--font-weight-medium); transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke; transition-duration: var(--default-transition-duration); transition-timing-function: var(--default-transition-timing-function);
-    background: color-mix(in oklch, var(--color-telegram) 12%, transparent);
-    color: var(--color-telegram);
-    &:hover { background: color-mix(in oklch, var(--color-telegram) 22%, transparent); }
-    &:disabled { cursor: default; opacity: 0.6; }
-  }
-  .telegram-subscribed { display: flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem; font-size: var(--text-small); }
-  .telegram-sub-list { margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.25rem; }
-  .telegram-sub-item { display: flex; align-items: center; gap: 0.5rem; border-radius: var(--radius-md); background-color: color-mix(in oklab, var(--color-surface-1) 50%, transparent); padding: 0.375rem 0.75rem; }
 
   /* ===== LEDGER BACKUP ===== */
   /* The page tools' Ledger backup row opens this second menu, hung from the same button. */

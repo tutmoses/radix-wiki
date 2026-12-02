@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, LogOut, User, Bell, Settings } from 'lucide-react';
+import { Loader2, LogOut, User, Bell } from 'lucide-react';
 import { AccountSlot, Menu } from 'wiki-formant/react';
 import { useEffect } from 'react';
 import { SESSION_UNREADABLE, useStore, useAuth } from '@/hooks';
@@ -31,7 +31,7 @@ function notificationText(n: WikiNotification): string {
   }
 }
 
-// The bell carries notifications and nothing else; their settings are /settings.
+// The bell carries notifications and nothing else.
 // The menu stays mounted while shut, so "3h ago" reads the clock at each render
 // (the minute's poll re-renders it), not at mount; it renders only once a
 // session is read, after hydration, so the browser's clock is safe (`useNow`).
@@ -75,7 +75,7 @@ function Notifications() {
   );
 }
 
-/** One menu for the account: who is signed in, their profile, their notification settings, the ways out. */
+/** One menu for the account: who is signed in, their profile, the ways out. */
 function AccountItems({ name, profilePath }: { name: string; profilePath: string | null }) {
   const logout = useStore(s => s.logout);
   return (
@@ -83,7 +83,6 @@ function AccountItems({ name, profilePath }: { name: string; profilePath: string
       <div className="menu__label">{name}</div>
       <hr className="menu__rule" />
       {profilePath && <Link href={profilePath} className="menu__item"><User size={16} />Profile</Link>}
-      <Link href="/settings" className="menu__item"><Settings size={16} />Notification settings</Link>
       <button onClick={() => logout()} className="menu__item menu__item--danger">
         <LogOut size={16} />Disconnect
       </button>

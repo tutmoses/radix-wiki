@@ -41,8 +41,6 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   maintenance: { path: 'maintenance', title: 'Maintenance', description: 'Pages flagged as outdated, orphaned, unsourced, or missing required metadata.', noindex: true },
   // The wiki's own analytics, behind a passkey (`src/lib/admin.ts`).
   stats: { path: 'stats', title: 'Stats', description: 'Visitors, pages and agent traffic for RADIX Wiki.', noindex: true },
-  // A signed-in account's Telegram link and webhooks; nothing here for anyone else.
-  settings: { path: 'settings', title: 'Notification settings', description: 'Telegram and webhook notifications for your RADIX Wiki account.', noindex: true },
 };
 
 /** Every route with a sitemap row, bar the homepage — its URL is the bare origin. */

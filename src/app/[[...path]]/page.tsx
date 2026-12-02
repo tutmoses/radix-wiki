@@ -30,7 +30,6 @@ import dynamic from 'next/dynamic';
 
 const IdeasView = dynamic(() => import('./IdeasView'), { loading: () => <PageSkeleton /> });
 const LeaderboardView = dynamic(() => import('@/components/LeaderboardView'), { loading: () => <PageSkeleton /> });
-const SettingsView = dynamic(() => import('@/components/SettingsView'), { loading: () => <PageSkeleton /> });
 const SearchView = dynamic(() => import('@/components/SearchView'), { loading: () => <PageSkeleton /> });
 const MaintenanceView = dynamic(() => import('@/components/MaintenanceView'), { loading: () => <PageSkeleton /> });
 const SiteStats = dynamic(() => import('@/components/SiteStats'), { loading: () => <PageSkeleton /> });
@@ -451,9 +450,6 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     return <SiteStats query={query} invite={str(query.invite)} />;
   }
   if (parsed.type === 'leaderboard') return <LeaderboardView entries={(await getEditorScores()).map(publicScore)} />;
-  // `?watch=` names the page or section a Telegram subscription is offered for:
-  // Tools → Watch sends a reader here to connect Telegram first.
-  if (parsed.type === 'settings') return <SettingsView watch={str((await searchParams).watch)} />;
   if (parsed.type === 'charts') return <ChartsOverview />;
   if (parsed.type === 'charts-validators') return <ValidatorsView />;
   if (parsed.type === 'charts-tokens') return <TokensView />;

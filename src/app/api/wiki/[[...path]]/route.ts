@@ -18,9 +18,8 @@ import { describeBlockIssues, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
 import { blocksToMdx } from '@/lib/mdx';
 import { pageToMarkdown } from '@/lib/markdown';
 import { markdownDocument } from 'wiki-formant/markdown';
-import type { AuthSession, WikiPage, WikiPageInput, PageMetadata, NotificationType } from '@/types';
+import type { AuthSession, WikiPageInput, PageMetadata, NotificationType } from '@/types';
 import type { Block } from '@/types/blocks';
-import { deliverWebhooks } from '@/lib/webhooks';
 import { trackSearch } from '@/lib/track';
 import { VARY_ACCEPT, corpusEtag, markdownHeaders, notModified, teachingNotFound, wantsMarkdown, json, errors, handleRoute } from 'wiki-formant/http';
 
@@ -55,17 +54,12 @@ function writeRefusal(row: StoredRow, userId: string, verb: keyof typeof LOCKED_
   return null;
 }
 
-/**
- * What a create and an edit share once saved: the webhook, and whether this
- * was the editor's first revision anywhere.
- */
-async function announce(event: 'page.created' | 'page.updated', page: WikiPage, revision: Parameters<typeof deliverWebhooks>[2], session: AuthSession) {
-  if (revision) deliverWebhooks(event, page, revision, { displayName: page.author?.displayName ?? null, radixAddress: session.radixAddress });
-  return (await prisma.wikiRevision.count({ where: { authorId: session.userId } })) === 1;
-}
+/** Whether a save was the editor's first revision anywhere. */
+const isFirstRevision = async (session: AuthSession) =>
+  (await prisma.wikiRevision.count({ where: { authorId: session.userId } })) === 1;
 
-/** Metadata only the server writes: the ledger backup's transaction and the announcement's stamp. */
-const SERVER_KEYS = ['backupTx', 'announcedAt'] as const;
+/** Metadata only the server writes: the ledger backup's transaction. */
+const SERVER_KEYS = ['backupTx'] as const;
 
 /**
  * Metadata as a write stores it. The banner travels as its own field and the
@@ -360,7 +354,7 @@ export async function POST(request: NextRequest, context: RouteContext<PathParam
     const page = await withAuthor(row);
 
     revalidatePage(tagPath, slug);
-    const isFirstContribution = await announce('page.created', page, { changeType: 'major', message: 'Initial version', version: page.version }, auth.session);
+    const isFirstContribution = await isFirstRevision(auth.session);
     return json({ ...page, isFirstContribution }, 201);
   }, 'Failed to create');
 }
@@ -371,7 +365,7 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
     const parsed = parsePath(path, 'api');
 
     // Only the wiki's own rows take a write, as GET answers only them: the app
-    // routes (/charts, /settings, …) parse with the homepage's empty tagPath and
+    // routes (/charts, /stats, …) parse with the homepage's empty tagPath and
     // slug, and a PUT to one of them, or to a page's /mdx, saved that row instead.
     if (parsed.type !== 'homepage' && parsed.type !== 'category' && parsed.type !== 'page') return errors.notFound('Invalid path');
 
@@ -435,7 +429,7 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
     }
     // A rename expires the old URL and the new one, which may hold a cached 404.
     revalidatePage(existing.tagPath, existing.slug, page.slug);
-    const isFirstContribution = await announce('page.updated', page, result.changeType === 'none' ? null : { changeType: result.changeType, message: revisionMessage ?? null, version: page.version }, auth.session);
+    const isFirstContribution = await isFirstRevision(auth.session);
     return json({ ...page, isFirstContribution });
   }, 'Failed to update');
 }
@@ -462,7 +456,6 @@ export async function DELETE(request: NextRequest, context: RouteContext<PathPar
 
     await deletePage(existing, auth.session.userId);
     revalidatePage(existing.tagPath, existing.slug);
-    deliverWebhooks('page.deleted', toWikiPage(existing), null, { displayName: null, radixAddress: auth.session.radixAddress });
     return json({ success: true });
   }, 'Failed to delete');
 }
