@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma/client';
 import { json, errors, handleRoute } from 'wiki-formant/http';
 import { clientKey } from 'wiki-formant/rate-limit';
 import { IP_LIMITS, overBudget, requireAuth } from '@/lib/api';
-import { generateWebhookSecret, VALID_EVENTS, type WebhookEvent } from '@/lib/webhooks';
+import { generateWebhookSecret, VALID_EVENTS, webhookHealth, type WebhookEvent } from '@/lib/webhooks';
 
 export async function GET(request: NextRequest) {
   return handleRoute(async () => {
@@ -18,7 +18,8 @@ export async function GET(request: NextRequest) {
     });
 
     // The secret is returned in full once, on creation; a listing only identifies it.
-    return json(webhooks.map((w) => ({ ...w, secret: `...${w.secret.slice(-8)}` })));
+    // `health` is where its deliveries stand: never delivered, healthy, or failing.
+    return json(webhooks.map((w) => ({ ...w, secret: `...${w.secret.slice(-8)}`, health: webhookHealth(w) })));
   }, 'Failed to list webhooks');
 }
 
@@ -55,6 +56,6 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return json(webhook, 201);
+    return json({ ...webhook, health: webhookHealth(webhook) }, 201);
   }, 'Failed to create webhook');
 }

@@ -96,6 +96,13 @@ model Webhook {
   events        String[]
   tagPathFilter String?  @map("tag_path_filter")
   active        Boolean  @default(true)
+  /// What the last delivery attempts came to, which `webhookHealth` (src/lib/webhooks.ts)
+  /// reads: the last delivery the endpoint accepted with a 2xx, why the latest
+  /// attempt failed, and when the failures since that delivery began. Both of
+  /// the last are null once an attempt succeeds.
+  lastDeliveredAt DateTime? @map("last_delivered_at")
+  lastError       String?   @map("last_error")
+  failingSince    DateTime? @map("failing_since")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 

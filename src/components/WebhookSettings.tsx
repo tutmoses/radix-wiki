@@ -10,7 +10,9 @@ import { cn, sendJson } from '@/lib/utils';
 import { tagLabel } from '@/lib/tags';
 import { parsePath } from '@/lib/path';
 import { toast, useCopy } from 'wiki-formant/react';
-import type { WebhookEvent } from '@/lib/webhooks';
+import { relativeTime } from 'wiki-formant/freshness';
+import { AGO, useNow } from '@/lib/now';
+import type { WebhookEvent, WebhookHealth } from '@/lib/webhooks';
 import type { TelegramStatus } from '@/lib/telegram';
 
 interface Webhook {
@@ -20,6 +22,7 @@ interface Webhook {
   events: WebhookEvent[];
   tagPathFilter: string | null;
   active: boolean;
+  health: WebhookHealth<string>;
 }
 
 interface TelegramSub {
@@ -325,6 +328,29 @@ type Form =
 
 const DEFAULT_EVENTS: WebhookEvent[] = ['page.created', 'page.updated'];
 
+/**
+ * Where a hook's deliveries stand (`webhookHealth`). A failing hook says why and
+ * since when, and its way out: fix the endpoint, which the next matching change
+ * retries, or delete it. Nothing disables it.
+ */
+function DeliveryHealth({ health }: { health: WebhookHealth<string> }) {
+  const now = useNow();
+  switch (health.status) {
+    case 'never-delivered':
+      return <div className="text-xs text-text-muted">No deliveries yet</div>;
+    case 'healthy':
+      return <div className="text-xs text-text-muted">Delivered {relativeTime(health.deliveredAt, now, AGO)}</div>;
+    case 'failing':
+      return (
+        <div className="text-xs text-error">
+          Failing since {relativeTime(health.since, now, AGO)}: {health.error}.{' '}
+          {health.lastDeliveredAt ? `Last delivered ${relativeTime(health.lastDeliveredAt, now, AGO)}.` : 'Never delivered.'}{' '}
+          <span className="text-text-muted">Fix the endpoint and the next page change retries it, or delete it.</span>
+        </div>
+      );
+  }
+}
+
 /** The listing shows a secret's tail only; the full one is shown once, on creation. */
 const maskSecret = (w: Webhook): Webhook => ({ ...w, secret: `...${w.secret.slice(-8)}` });
 
@@ -443,6 +469,7 @@ export function WebhookSettings({ watch }: { watch?: string }) {
                       {w.events.map(e => <span key={e} className="badge">{e.replace('.', ' ')}</span>)}
                     </div>
                     {w.tagPathFilter && <div className="text-xs text-text-muted">Filter: {w.tagPathFilter}</div>}
+                    <DeliveryHealth health={w.health} />
                   </div>
                   <button onClick={() => handleDelete(w.id)} disabled={!!deleting} className="icon-btn icon-btn-remove" title="Delete webhook" aria-label="Delete webhook">
                     {deleting === w.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}

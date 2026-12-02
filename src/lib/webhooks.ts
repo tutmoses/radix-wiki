@@ -97,9 +97,11 @@ async function deliverHttp({ event, page, revision, actor }: Notification): Prom
     ...(actor && { actor: { displayName: actor.displayName, address: shortenAddress(actor.radixAddress) } }),
   });
 
+  // Each attempt's outcome is recorded on its hook, which settings reads back
+  // through `webhookHealth`. A failing hook stays active: it is shown, not disabled.
   await Promise.allSettled(
-    matching.map((webhook) =>
-      fetch(webhook.url, {
+    matching.map(async (webhook) => {
+      const error = await fetch(webhook.url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -107,12 +109,46 @@ async function deliverHttp({ event, page, revision, actor }: Notification): Prom
           'X-Webhook-Event': event,
         },
         body,
-        signal: AbortSignal.timeout(5000),
-      }).catch((err) => {
-        console.error(`Webhook ${webhook.id} delivery failed:`, err);
-      }),
-    ),
+        signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
+      }).then((res) => (res.ok ? null : `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`), deliveryError);
+      if (error) console.error(`Webhook ${webhook.id} delivery failed: ${error}`);
+      const now = new Date();
+      // updateMany: a hook deleted while its delivery was in flight is no error.
+      await prisma.webhook.updateMany({
+        where: { id: webhook.id },
+        data: error === null
+          ? { lastDeliveredAt: now, lastError: null, failingSince: null }
+          : { lastError: error, failingSince: webhook.failingSince ?? now },
+      });
+    }),
   );
+}
+
+const DELIVERY_TIMEOUT_MS = 5000;
+
+/** Why a request never got an answer, in words the hook's owner can act on. */
+function deliveryError(err: unknown): string {
+  if (err instanceof Error && err.name === 'TimeoutError') return `No answer within ${DELIVERY_TIMEOUT_MS / 1000} seconds`;
+  const cause = err instanceof Error && err.cause instanceof Error ? (err.cause as Error & { code?: string }).code ?? err.cause.message : null;
+  const message = err instanceof Error ? err.message : String(err);
+  return (cause ? `${message}: ${cause}` : message).slice(0, 300);
+}
+
+/**
+ * Where a hook stands, from what its last attempts came to: no attempt yet,
+ * delivering, or failing with the latest error and since when. The one rule
+ * the listing answers and settings shows. `D` is a Date on the server and an
+ * ISO string once it has crossed JSON.
+ */
+export type WebhookHealth<D = Date> =
+  | { status: 'never-delivered' }
+  | { status: 'healthy'; deliveredAt: D }
+  | { status: 'failing'; error: string; since: D; lastDeliveredAt: D | null };
+
+export function webhookHealth(w: { lastDeliveredAt: Date | null; lastError: string | null; failingSince: Date | null }): WebhookHealth {
+  // The delivery writes the error and when the failures began together.
+  if (w.lastError !== null && w.failingSince !== null) return { status: 'failing', error: w.lastError, since: w.failingSince, lastDeliveredAt: w.lastDeliveredAt };
+  return w.lastDeliveredAt ? { status: 'healthy', deliveredAt: w.lastDeliveredAt } : { status: 'never-delivered' };
 }
 
 // ---- Telegram ----
