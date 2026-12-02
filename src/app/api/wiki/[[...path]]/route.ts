@@ -15,7 +15,6 @@ import { isReservedSlug, parsePath } from '@/lib/path';
 import { store, toWikiPage, withAuthor, withAuthors, deletePage, findDeletion, restoreRevision, searchPages, resolveBlockData, loadPageHistory, getCategoryPages, revalidatePage, pageTag, routeTags, CORPUS_TAG, type StoredRow } from '@/lib/wiki';
 import { blockIssues, validateBlocks } from '@/lib/block-utils';
 import { describeBlockIssues, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
-import { blocksToMdx } from '@/lib/mdx';
 import { pageToMarkdown } from '@/lib/markdown';
 import { markdownDocument } from 'wiki-formant/markdown';
 import type { AuthSession, WikiPageInput, PageMetadata, NotificationType } from '@/types';
@@ -58,14 +57,10 @@ function writeRefusal(row: StoredRow, userId: string, verb: keyof typeof LOCKED_
 const isFirstRevision = async (session: AuthSession) =>
   (await prisma.wikiRevision.count({ where: { authorId: session.userId } })) === 1;
 
-/** Metadata only the server writes: the ledger backup's transaction. */
-const SERVER_KEYS = ['backupTx'] as const;
-
 /**
  * Metadata as a write stores it. The banner travels as its own field and the
  * co-editor list is the author's alone to set, so neither can be written
- * through the free-form metadata a client sends; the server's own keys are
- * carried over from the stored row whatever the client sends.
+ * through the free-form metadata a client sends.
  */
 function storedMetadata(
   sent: PageMetadata | undefined,
@@ -79,10 +74,6 @@ function storedMetadata(
   const editorsValue = editors === undefined ? stored.editors : editors;
   if (typeof bannerValue === 'string' && bannerValue) next.banner = bannerValue;
   if (Array.isArray(editorsValue) && editorsValue.length) next.editors = editorsValue;
-  for (const key of SERVER_KEYS) {
-    delete next[key];
-    if (typeof stored[key] === 'string') next[key] = stored[key];
-  }
   return next;
 }
 
@@ -108,22 +99,6 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
 
   return handleRoute(async () => {
     const { searchParams } = new URL(request.url);
-
-    // MDX export
-    if (parsed.type === 'mdx') {
-      const row = await store.get(parsed.tagPath, parsed.slug);
-      if (!row) return errors.notFound('Page not found');
-      const page = await withAuthor(row);
-
-      return new NextResponse(blocksToMdx(page), {
-        headers: {
-          'Content-Type': 'text/mdx; charset=utf-8',
-          'Content-Disposition': `attachment; filename="${page.slug || 'homepage'}.mdx"`,
-          // A twin of the HTML page, like the markdown ones: not for the index.
-          'X-Robots-Tag': 'noindex',
-        },
-      });
-    }
 
     // List mode
     if (!path?.length && (searchParams.has('page') || searchParams.has('pageSize') || searchParams.has('q') || searchParams.has('tagPath') || searchParams.has('sort') || searchParams.has('ids') || searchParams.has('refs'))) {
@@ -366,7 +341,7 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
 
     // Only the wiki's own rows take a write, as GET answers only them: the app
     // routes (/charts, /stats, …) parse with the homepage's empty tagPath and
-    // slug, and a PUT to one of them, or to a page's /mdx, saved that row instead.
+    // slug, and a PUT to one of them saved that row instead.
     if (parsed.type !== 'homepage' && parsed.type !== 'category' && parsed.type !== 'page') return errors.notFound('Invalid path');
 
     const auth = await requireAuth(request, { type: 'edit', tagPath: parsed.tagPath });

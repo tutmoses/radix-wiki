@@ -5,7 +5,7 @@ import { parseWikiPath, isReservedSlug as reservedIn } from 'wiki-formant/tree';
 import { TAG_TREE as TREE } from '@/lib/tags';
 import { ROOT_ARTICLES, STATIC_PATH_TYPES } from '@/lib/static-pages';
 
-const SUFFIXES = ['edit', 'history', 'mdx'] as const;
+const SUFFIXES = ['edit', 'history'] as const;
 type Suffix = typeof SUFFIXES[number];
 
 /**
@@ -16,7 +16,7 @@ type Suffix = typeof SUFFIXES[number];
 export const isReservedSlug = (tagPath: string, slug: string): boolean => reservedIn(TREE, tagPath, slug, SUFFIXES);
 
 interface ParsedPath {
-  type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'mdx' | 'leaderboard' | 'search' | 'maintenance' | 'stats' | 'charts' | 'charts-validators' | 'charts-tokens' | 'token-detail' | 'invalid';
+  type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'leaderboard' | 'search' | 'maintenance' | 'stats' | 'charts' | 'charts-validators' | 'charts-tokens' | 'token-detail' | 'invalid';
   tagPath: string;
   slug: string;
   suffix: Suffix | null;
@@ -25,9 +25,8 @@ interface ParsedPath {
 
 /**
  * The wiki half is `wiki-formant/tree`'s `parseWikiPath`; what stays here is
- * this wiki's static pages, its /charts tree, the API's refusal of /edit and
- * the pages' of /mdx: the export lives at the API address alone. A category's
- * `/history` and `/mdx` address its hub article, the empty slug.
+ * this wiki's static pages, its /charts tree and the API's refusal of /edit.
+ * A category's `/history` addresses its hub article, the empty slug.
  */
 export function parsePath(segments: string[] = [], mode: 'client' | 'api' = 'client'): ParsedPath {
   const base: ParsedPath = { type: 'homepage', tagPath: '', slug: '', suffix: null };
@@ -52,7 +51,7 @@ export function parsePath(segments: string[] = [], mode: 'client' | 'api' = 'cli
 
   const parsed = parseWikiPath(TREE, segments, { modes: SUFFIXES });
   const suffix = parsed.mode;
-  if (parsed.type === 'invalid' || suffix === (mode === 'api' ? 'edit' : 'mdx')) return { ...base, type: 'invalid' };
+  if (parsed.type === 'invalid' || (mode === 'api' && suffix === 'edit')) return { ...base, type: 'invalid' };
   const { tagPath, slug } = parsed;
   if (parsed.type === 'home') return { ...base, type: suffix ?? 'homepage', suffix };
   // The client opens a category's editor on the category page itself.

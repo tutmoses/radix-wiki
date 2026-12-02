@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { create } from 'zustand';
 import { toast } from 'wiki-formant/react';
 import { parsePath } from '@/lib/path';
-import { pagePath, sendJson } from '@/lib/utils';
+import { sendJson } from '@/lib/utils';
 import type { AuthSession, RadixWalletData, WikiNotification } from '@/types';
 
 // ========== FETCH HOOK ==========
@@ -87,14 +87,11 @@ function useWikiPathname(): string {
 }
 
 export function usePagePath() {
-  const { type, tagPath, slug, suffix } = parsePath(useWikiPathname().split('/').filter(Boolean));
-  const isHomepage = !tagPath && !slug && (type === 'homepage' || suffix !== null);
+  const { tagPath, slug, suffix } = parsePath(useWikiPathname().split('/').filter(Boolean));
   const isPage = !!slug;
   return {
-    isHomepage, isPage,
-    isEdit: suffix === 'edit',
+    isPage,
     isHistory: suffix === 'history',
-    viewPath: isPage ? pagePath(tagPath, slug) : '/',
     tagPath: isPage ? tagPath : null,
     slug: isPage ? slug : null,
   };

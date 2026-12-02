@@ -21,7 +21,6 @@ import type { ActivityMetric } from '@/lib/radix/metrics';
 import type {
   BlockTree,
   CodeTabsBlock,
-  ColumnsBlock as CoreColumnsBlock,
   CoreLeafBlock,
   InfoboxBlock as CoreInfoboxBlock,
   ListBlock as CoreListBlock,
@@ -43,6 +42,5 @@ export interface TipJarBlock extends BaseBlock { type: 'tipJar'; address: string
 export type AtomicBlock = CoreLeafBlock | ListBlock | AssetPriceBlock | NetworkChartBlock | RssFeedBlock | TipJarBlock;
 
 export type InfoboxBlock = CoreInfoboxBlock<AtomicBlock>;
-export type ColumnsBlock = CoreColumnsBlock<AtomicBlock>;
 export type Block = BlockTree<AtomicBlock>;
 export type BlockType = Block['type'];

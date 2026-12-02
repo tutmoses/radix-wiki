@@ -44,8 +44,8 @@ const flattenPathSteps = (html: string) =>
   html.replace(PATH_STEP, (_m, href: string, body: string) =>
     `<a href="${href}">${pathPart(body, 'title')}</a> · ${pathPart(body, 'meta')} – ${pathPart(body, 'desc')}`);
 
-/** One leaf as markdown. The MDX export reuses it for every static leaf. */
-export function atomicToMarkdown(block: AtomicBlock): string {
+/** One leaf as markdown. */
+function atomicToMarkdown(block: AtomicBlock): string {
   switch (block.type) {
     case 'content':
       return coreAtomicToMarkdown({ ...block, text: flattenPathSteps(block.text) }, { siteUrl: SITE_URL });
