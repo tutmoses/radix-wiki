@@ -50,8 +50,6 @@ const HistoryView = dynamic(() => import('@/components/HistoryView'), {
 
 export { HistoryView };
 
-// An Ideas card's own room, drawn beside its Deliverables.
-const CardRoom = dynamic(() => import('@/components/Trollbox'), { ssr: false, loading: () => <div className="trollbox-inline trollbox-card" /> });
 const UserStats = dynamic(() => import('@/components/UserStats').then(m => m.UserStats));
 
 const BlockEditor = dynamic(() => import('@/components/BlockEditor').then(m => m.BlockEditor), { ssr: false, loading: () => <div className="h-64 skeleton" /> });
@@ -521,7 +519,6 @@ function CardLayout({ page, blocks, series, nowMs, children }: { page: WikiPage;
     <div className="card-layout">
       <div className="card-top">
         <div className="card-deliverables stack"><BlockRenderer content={[deliverables]} /></div>
-        <div className="card-talk"><CardRoom pageId={page.id} /></div>
         <div className="card-facts">
           <InfoboxSidebar block={{ id: '__infobox__', type: 'infobox', blocks: [] }} title={page.title} metadata={page.metadata} tagPath={page.tagPath} series={series}>
             <CardProgress progress={checklistProgress(page.content)} long />

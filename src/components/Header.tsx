@@ -4,32 +4,26 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, LogOut, User, Bell, Settings, KeyRound, MessagesSquare, Wallet } from 'lucide-react';
-import { AccountSlot, Menu, toast } from 'wiki-formant/react';
+import { Loader2, LogOut, User, Bell, Settings } from 'lucide-react';
+import { AccountSlot, Menu } from 'wiki-formant/react';
 import { useEffect } from 'react';
-import { SESSION_UNREADABLE, useStore, useAuth, useWikiPathname } from '@/hooks';
-import { ROOM_PATH } from '@/lib/trollbox';
+import { SESSION_UNREADABLE, useStore, useAuth } from '@/hooks';
 import { cn, shortenAddress, pagePath } from '@/lib/utils';
 import { AGO } from '@/lib/now';
 import { relativeTime } from 'wiki-formant/freshness';
 import { EmptyState } from 'wiki-formant/react-server';
 import { Button } from '@/components/ui';
 import { HeaderSearch } from '@/components/HeaderSearch';
-import { SignInOptions } from '@/components/SignIn';
 import { UserAvatar } from '@/components/UserAvatar';
 import type { WikiNotification } from '@/types';
 
 // What is the whole site's after the shell's rail toggle and logo: search, the
-// trollbox, the bell and the account. What belongs to the page being read, Edit, History and the
+// bell and the account. What belongs to the page being read, Edit, History and the
 // page tools, is the view's `PageActions`.
 
 function notificationText(n: WikiNotification): string {
   const actor = n.actor.displayName || 'Someone';
   const title = n.page?.title ?? '';
-  // A line in a card's room names the card; one in the wiki's own room, the trollbox.
-  const where = n.page ? `on "${title}"` : 'in the trollbox';
-  if (n.type === 'chat_mention') return `${actor} mentioned you ${where}`;
-  if (n.type === 'chat_reply') return `${actor} replied to you ${where}`;
   switch (n.type) {
     case 'page_edited': return `${actor} edited "${title}"`;
     // A row written by another deploy can carry a type this one does not know.
@@ -67,9 +61,7 @@ function Notifications() {
         <button key={n.id} className={cn('menu__item notification-item', !n.read && 'notification-unread')}
           onClick={() => {
             markNotificationsRead([n.id]);
-            // One from the trollbox opens the room at its line; any other, its page, a card's room included.
             if (n.page) router.push(pagePath(n.page.tagPath, n.page.slug));
-            else if (n.chatMessageId) useStore.setState({ chatOpen: true, chatLine: n.chatMessageId });
           }}>
           <UserAvatar seed={n.actor.id} avatarUrl={n.actor.avatarUrl} size="sm" />
           <div className="min-w-0 flex-1">
@@ -83,10 +75,8 @@ function Notifications() {
   );
 }
 
-/** One menu for the account: who is signed in, their profile, their notification settings, their ways in, the ways out. */
-function AccountItems({ name, hasWallet, profilePath }: { name: string; hasWallet: boolean; profilePath: string | null }) {
-  const connect = useStore(s => s.connect);
-  const passkey = useStore(s => s.passkey);
+/** One menu for the account: who is signed in, their profile, their notification settings, the ways out. */
+function AccountItems({ name, profilePath }: { name: string; profilePath: string | null }) {
   const logout = useStore(s => s.logout);
   return (
     <>
@@ -94,12 +84,8 @@ function AccountItems({ name, hasWallet, profilePath }: { name: string; hasWalle
       <hr className="menu__rule" />
       {profilePath && <Link href={profilePath} className="menu__item"><User size={16} />Profile</Link>}
       <Link href="/settings" className="menu__item"><Settings size={16} />Notification settings</Link>
-      {!hasWallet && <button className="menu__item" onClick={() => connect()}><Wallet size={16} />Connect a wallet</button>}
-      <button className="menu__item" onClick={async () => { if (await passkey('register')) toast.success('Passkey saved. It signs this account in on this device.'); }}>
-        <KeyRound size={16} />Save a passkey
-      </button>
       <button onClick={() => logout()} className="menu__item menu__item--danger">
-        <LogOut size={16} />{hasWallet ? 'Disconnect' : 'Sign out'}
+        <LogOut size={16} />Disconnect
       </button>
       <button
         onClick={() => { if (confirm('Sign out every browser and agent signed in with this account?')) logout(true); }}
@@ -116,10 +102,7 @@ export function Header() {
   const fetchNotifications = useStore(s => s.fetchNotifications);
   // A count, or the read in flight or failed: a failed read is never shown as nothing unread.
   const bell = useStore(s => (s.notifications.status === 'loaded' ? s.notifications.unread : s.notifications.status));
-  const chatOpen = useStore(s => s.chatOpen);
-  const chatUnread = useStore(s => s.chatUnread);
-  const toggleChat = useStore(s => s.toggleChat);
-  const pathname = useWikiPathname();
+  const connect = useStore(s => s.connect);
 
   const displayName = user?.displayName || walletData?.persona?.label ||
     (walletData?.accounts?.[0]?.address ? shortenAddress(walletData.accounts[0].address) : null) ||
@@ -143,14 +126,6 @@ export function Header() {
 
       {/* Each menu is wiki-formant's `Menu`, a native popover: a click outside, Escape, or opening another shuts it. */}
       <div className="header-actions">
-        {/* On the room's own page the room is on screen, and there is nothing for the button to open. */}
-        {pathname !== ROOM_PATH && (
-          <button onClick={toggleChat} className="header-btn relative" title="Trollbox" aria-label="Trollbox" aria-expanded={chatOpen}>
-            <MessagesSquare size={20} />
-            {chatUnread && !chatOpen && <span className="trollbox-unread" title="New lines in the trollbox" />}
-          </button>
-        )}
-
         {isAuthenticated && (
           <Menu label="Notifications" className="notification-menu" triggerClassName="header-btn relative" trigger={<>
             <Bell size={20} />
@@ -167,14 +142,13 @@ export function Header() {
           pending={<div className="user-pill"><Loader2 size={14} className="animate-spin" /><span className="hidden sm:inline">Connecting...</span></div>}
           avatar={<UserAvatar seed={user?.id || walletData?.accounts?.[0]?.address || ''} size="md" />}
           signIn={
-            // Signing in unmounts this menu, which shuts it.
-            <Menu label="Sign in" className="signin-menu" triggerClassName="btn btn-primary px-3 py-1.5" trigger="Sign in">
-              {authStatus === 'unreadable' && <div className="menu__label">{SESSION_UNREADABLE}</div>}
-              <SignInOptions />
-            </Menu>
+            <Button variant="primary" size="sm" onClick={() => connect()} title={authStatus === 'unreadable' ? SESSION_UNREADABLE : undefined}>
+              <span className="hidden sm:inline">Connect Wallet</span>
+              <span className="sm:hidden">Connect</span>
+            </Button>
           }
         >
-          <AccountItems name={displayName} hasWallet={!!user?.radixAddress} profilePath={userProfilePath} />
+          <AccountItems name={displayName} profilePath={userProfilePath} />
         </AccountSlot>
       </div>
     </>

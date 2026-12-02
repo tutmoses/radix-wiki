@@ -52,29 +52,14 @@ export async function POST(request: NextRequest) {
     let isNewUser = false;
 
     if (!user) {
-      // A passkey account connecting its first wallet keeps its account and gains
-      // the address. The update is conditional, so two proofs racing for one
-      // account cannot both attach.
-      const current = await getSession();
-      const attached = current && !current.radixAddress
-        ? await prisma.user.updateMany({
-          where: { id: current.userId, radixAddress: null },
-          data: { radixAddress: address, personaAddress: persona?.identityAddress },
-        })
-        : null;
-      if (current && attached?.count === 1) {
-        await destroySession();
-        user = await prisma.user.findUniqueOrThrow({ where: { id: current.userId } });
-      } else {
-        isNewUser = true;
-        user = await prisma.user.create({
-          data: {
-            radixAddress: address,
-            personaAddress: persona?.identityAddress,
-            displayName: persona?.label || account?.label,
-          },
-        });
-      }
+      isNewUser = true;
+      user = await prisma.user.create({
+        data: {
+          radixAddress: address,
+          personaAddress: persona?.identityAddress,
+          displayName: persona?.label || account?.label,
+        },
+      });
     } else if (persona?.identityAddress || persona?.label) {
       user = await prisma.user.update({
         where: { id: user.id },

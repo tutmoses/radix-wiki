@@ -4,7 +4,7 @@
 
 import { useState, useMemo, type ComponentProps } from 'react';
 import Link from 'next/link';
-import { MessageSquare, LayoutGrid, List, User, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
+import { LayoutGrid, List, User, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageActions } from '@/components/PageActions';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -79,7 +79,7 @@ function PriorityIcon({ value }: { value?: string }) {
 
 /**
  * A card read top to bottom: whose it is and how urgent, what it is, how far
- * along, then who has it, by when, and how much talk.
+ * along, then who has it and by when.
  */
 function BoardCard({ page }: { page: IdeasPage }) {
   const meta = (page.metadata as PageMetadata) || {};
@@ -95,7 +95,6 @@ function BoardCard({ page }: { page: IdeasPage }) {
       <div className="board-card-progress">
         <AssigneeChip raw={meta.assignee} className="board-card-owner" />
         <CardProgress progress={page.progress} />
-        <span className="assignee-chip board-card-replies" title={`${page.replyCount} replies`}><MessageSquare size={12} />{page.replyCount}</span>
       </div>
       <div className="board-card-meta">
         <TargetChip meta={meta} />
@@ -134,8 +133,7 @@ function IdeasListView({ pages, statusFilter, statusOptions }: {
               <CardProgress progress={p.progress} />
               <TargetChip meta={meta} />
               <AssigneeChip raw={meta.assignee} />
-              <span className="ideas-row-replies"><MessageSquare size={14} />{p.replyCount}</span>
-              <span className="ideas-row-activity">{relativeTime(p.lastActivity, now, AGO)}</span>
+              <span className="ideas-row-activity">{relativeTime(p.updatedAt, now, AGO)}</span>
             </div>
           </Link>
         );
@@ -147,7 +145,7 @@ function IdeasListView({ pages, statusFilter, statusOptions }: {
 function sortPages(pages: IdeasPage[], sort: SortOrder): IdeasPage[] {
   return [...pages].sort((a, b) => {
     if (sort === 'title') return a.title.localeCompare(b.title);
-    return new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime();
+    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
   });
 }
 

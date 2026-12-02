@@ -6,7 +6,6 @@ import { RailFrame, SiteDocument, SiteShell } from 'wiki-formant/react-server';
 import { RadixProvider } from '@/components/RadixProvider';
 import { Header } from '@/components/Header';
 import { Sidebar } from '@/components/Sidebar';
-import { TrollboxDock } from '@/components/TrollboxDock';
 
 import { fontVariables } from '@/app/fonts';
 import { site } from '@/lib/site';
@@ -23,7 +22,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </RailFrame>
         </SiteShell>
-        <TrollboxDock />
       </RadixProvider>
     </SiteDocument>
   );

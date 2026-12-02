@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { create } from 'zustand';
 import { toast } from 'wiki-formant/react';
 import { parsePath } from '@/lib/path';
-import { pagePath, readSignIn, sendJson } from '@/lib/utils';
+import { pagePath, sendJson } from '@/lib/utils';
 import type { AuthSession, RadixWalletData, WikiNotification } from '@/types';
 
 // ========== FETCH HOOK ==========
@@ -81,7 +81,7 @@ export function useFetch<T>(url: string | null | undefined, opts?: { transform?:
  *
  * This is `denormalizePagePath`'s rule, applied where the pathname is read.
  */
-export function useWikiPathname(): string {
+function useWikiPathname(): string {
   const pathname = usePathname();
   return pathname === '/index' ? '/' : pathname;
 }
@@ -157,12 +157,6 @@ interface AppStore {
   sessionChecked: (answered: boolean) => void;
   setWalletData: (walletData: RadixWalletData | null) => void;
   connect: () => void;
-  /**
-   * Runs a passkey ceremony: `login` with a saved key, or `register` to save one,
-   * on the signed-in account or on a new one called `name`. True once it is done;
-   * a failure says why, and a prompt the reader dismissed says nothing.
-   */
-  passkey: (ceremony: 'register' | 'login', name?: string) => Promise<boolean>;
   /** Signs out only once the server has ended the session; a failure keeps it, and says so. */
   logout: (everywhere?: boolean) => Promise<Logout>;
   notifications: Notifications;
@@ -172,13 +166,6 @@ interface AppStore {
   /** Counts `upload` in `uploads` until it settles, either way. */
   trackUpload: <T>(upload: Promise<T>) => Promise<T>;
   markNotificationsRead: (ids?: string[]) => Promise<void>;
-  /** The trollbox: the header's button opens it, and the room is mounted beside the page (`TrollboxDock`). */
-  chatOpen: boolean;
-  /** A closed room has lines the reader has not seen. */
-  chatUnread: boolean;
-  /** The line a notification pointed at, for the room to scroll to and then clear. */
-  chatLine: number | null;
-  toggleChat: () => void;
 }
 
 // The wallet's answer ends the attempt, so a rejection or a failed challenge
@@ -226,33 +213,6 @@ export const useStore = create<AppStore>()((set, get) => ({
     set({ auth: { kind: 'connecting', timeout } });
     if (wallet.kind === 'ready') sendConnect(wallet, timeout);
   },
-  passkey: async (ceremony, name) => {
-    // A refusal and an outage both stop the ceremony, each in its own words.
-    const ask = async (body: unknown) => {
-      const answer = await readSignIn<any>(sendJson(`/api/auth/passkey/${ceremony}`, 'POST', body));
-      switch (answer.kind) {
-        case 'ok': return answer.data;
-        case 'refused':
-        case 'unavailable': throw new Error(answer.reason);
-        default: return answer satisfies never;
-      }
-    };
-    try {
-      // Loaded on the first use: most readers never sign in.
-      const webauthn = await import('@simplewebauthn/browser');
-      if (!webauthn.browserSupportsWebAuthn()) throw new Error('This browser cannot use passkeys.');
-      const optionsJSON = await ask({ name });
-      const response = ceremony === 'register' ? await webauthn.startRegistration({ optionsJSON }) : await webauthn.startAuthentication({ optionsJSON });
-      set({ session: await ask({ name, response }) });
-      return true;
-    } catch (err) {
-      const { name: kind, message } = err as Error;
-      if (kind !== 'NotAllowedError' && kind !== 'AbortError') {
-        toast.error(kind === 'InvalidStateError' ? 'This device already holds a passkey for this account.' : message);
-      }
-      return false;
-    }
-  },
   logout: async (everywhere = false) => {
     const ended = await fetch(everywhere ? '/api/auth?everywhere' : '/api/auth', { method: 'DELETE' }).then(res => res.ok, () => false);
     if (!ended) {
@@ -273,10 +233,6 @@ export const useStore = create<AppStore>()((set, get) => ({
     set(s => ({ uploads: s.uploads + 1 }));
     return upload.finally(() => set(s => ({ uploads: s.uploads - 1 })));
   },
-  chatOpen: false,
-  chatUnread: false,
-  chatLine: null,
-  toggleChat: () => set(s => ({ chatOpen: !s.chatOpen })),
   notifications: { status: 'loading' },
   fetchNotifications: async () => {
     const attempt = ++notificationsAttempt;

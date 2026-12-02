@@ -10,17 +10,13 @@ datasource db {
 
 model User {
   id              String    @id @default(cuid())
-  /// Null for an account that signs in with a passkey and has connected no wallet.
-  radixAddress    String?   @unique @map("radix_address")
+  radixAddress    String    @unique @map("radix_address")
   personaAddress  String?   @map("persona_address")
   displayName     String?   @map("display_name")
   avatarUrl       String?   @map("avatar_url")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
   
-  passkeys        UserPasskey[]
-  chatMessages    ChatMessage[]
-  chatFlags       ChatFlag[]
   webhooks        Webhook[]
   telegramLinks   TelegramLink[]
   telegramChat    TelegramChat?
@@ -29,21 +25,6 @@ model User {
 
   @@map("users")
 }
-
-/// A passkey a user signs in with. `Passkey` is the admin door's (passkey.prisma).
-model UserPasskey {
-  id         String   @id // the credential id, base64url
-  userId     String   @map("user_id")
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  publicKey  Bytes    @map("public_key")
-  counter    Int
-  transports String[]
-  createdAt  DateTime @default(now()) @map("created_at")
-
-  @@index([userId])
-  @@map("user_passkeys")
-}
-
 
 model Session {
   id           String   @id @default(cuid())
@@ -70,13 +51,11 @@ model Challenge {
 model Notification {
   id        String   @id @default(cuid())
   userId    String   @map("user_id")
-  type      String   // 'page_edited' | 'chat_mention' | 'chat_reply'
+  type      String   // 'page_edited'
   actorId   String   @map("actor_id")
   /// A "WikiPage" id, without a relation: the shipped WikiPage model cannot carry
-  /// the back-relation. Null for one from the wiki's own trollbox room.
+  /// the back-relation.
   pageId    String?  @map("page_id")
-  /// The trollbox line a mention or a reply was made in.
-  chatMessageId Int? @map("chat_message_id")
   read      Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")
 

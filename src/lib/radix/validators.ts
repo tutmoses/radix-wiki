@@ -144,9 +144,8 @@ export const getValidatorSet = chartsCache('radix-validators-v5', 300,
     const stateVersion = Number(ledger.state_version);
     if (!epoch || !stateVersion) throw new GatewayUnavailableError('/state/validators/list', 'validators');
 
-    // A stake unit is worth the validator's stake over its unit supply, so owner stake and a
-    // staker's weight (`xrdWeight`) need each validator's supply, read at the same state
-    // version as the stake.
+    // A stake unit is worth the validator's stake over its unit supply, so owner stake needs
+    // each validator's supply, read at the same state version as the stake.
     const unitResources = [...new Set(parsed.flatMap((v) => (v.unitResource ? [v.unitResource] : [])))];
     const [supplies, uptimes] = await Promise.all([
       entityDetailsAt(unitResources, stateVersion, 'stake-units').catch(() => null),

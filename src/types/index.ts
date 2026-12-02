@@ -53,19 +53,17 @@ export type WikiPageInput = {
 import type { Progress } from '@/lib/checklist';
 
 export type IdeasPage = WikiPage & {
-  replyCount: number;
-  lastActivity: Date;
   /** The card's tick-box items, counted; null for a card with none. */
   progress: Progress | null;
 };
 
 
 /** What a notification reports. The column is a plain string, so a row can still carry another value. */
-export type NotificationType = 'page_edited' | 'chat_mention' | 'chat_reply';
+export type NotificationType = 'page_edited';
 
 export type WikiNotification = Omit<Notification, 'type'> & {
   type: NotificationType;
   actor: WikiAuthor;
-  /** The page it is about. Null for one from the trollbox, which names its line in `chatMessageId`. */
+  /** The page it is about. Null once that page is gone. */
   page: Pick<WikiPageRow, 'id' | 'title' | 'tagPath' | 'slug'> | null;
 };
