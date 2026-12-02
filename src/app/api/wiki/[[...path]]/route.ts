@@ -64,10 +64,14 @@ async function announce(event: 'page.created' | 'page.updated', page: WikiPage, 
   return (await prisma.wikiRevision.count({ where: { authorId: session.userId } })) === 1;
 }
 
+/** Metadata only the server writes: the ledger backup's transaction and the announcement's stamp. */
+const SERVER_KEYS = ['backupTx', 'announcedAt'] as const;
+
 /**
  * Metadata as a write stores it. The banner travels as its own field and the
  * co-editor list is the author's alone to set, so neither can be written
- * through the free-form metadata a client sends.
+ * through the free-form metadata a client sends; the server's own keys are
+ * carried over from the stored row whatever the client sends.
  */
 function storedMetadata(
   sent: PageMetadata | undefined,
@@ -81,7 +85,10 @@ function storedMetadata(
   const editorsValue = editors === undefined ? stored.editors : editors;
   if (typeof bannerValue === 'string' && bannerValue) next.banner = bannerValue;
   if (Array.isArray(editorsValue) && editorsValue.length) next.editors = editorsValue;
-  if (typeof stored.backupTx === 'string') next.backupTx = stored.backupTx;
+  for (const key of SERVER_KEYS) {
+    delete next[key];
+    if (typeof stored[key] === 'string') next[key] = stored[key];
+  }
   return next;
 }
 
