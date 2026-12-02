@@ -6,7 +6,7 @@ import { useCallback, useRef, memo, useMemo, useState, type ReactNode } from 're
 import Link from 'next/link';
 import Image from 'next/image';
 import { Clock, FileText, Copy, Check, AlertTriangle, Megaphone, CalendarClock, type LucideIcon } from 'lucide-react';
-import { bannerPalette, cn, pagePath, tipAddress } from '@/lib/utils';
+import { bannerPalette, pagePath, tipAddress } from '@/lib/utils';
 import { CardBanner, Covered, type CoverFn } from 'wiki-formant/banner';
 import { AGO, useNow } from '@/lib/now';
 import { formatDay, relativeTime } from 'wiki-formant/freshness';
@@ -44,7 +44,7 @@ import { DAILY_RANGES, formatPriceSubscript } from '@/components/charts/format';
 import { Change } from '@/components/charts/StatGrid';
 // The rendered-article passes are `wiki-formant/dom`, run by the hooks that
 // wrap them, shared with caper.
-import { useArticlePasses, useCopy } from 'wiki-formant/react';
+import { BlockStack, useArticlePasses, useCopy } from 'wiki-formant/react';
 import { bannerVariant, openingText } from 'wiki-formant/text';
 import { describe } from 'wiki-formant/metadata';
 import { EmptyState, formatFactValue, InfoboxAside, InfoboxFacts } from 'wiki-formant/react-server';
@@ -398,16 +398,5 @@ export function findInfobox(blocks: Block[]): InfoboxBlock | null {
 
 // ========== MAIN COMPONENT ==========
 export function BlockRenderer({ content, className }: { content: Block[] | unknown; className?: string }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const blocks = (content && Array.isArray(content)) ? content as Block[] : [];
-
-  useArticlePasses(containerRef, [blocks]);
-
-  if (!blocks.length) return null;
-
-  return (
-    <div ref={containerRef} className={cn('stack', className)}>
-      {blocks.map(block => <div key={block.id}>{renderBlockView(block)}</div>)}
-    </div>
-  );
+  return <BlockStack blocks={Array.isArray(content) ? (content as Block[]) : []} render={renderBlockView} className={className} />;
 }
