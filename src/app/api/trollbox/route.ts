@@ -9,7 +9,7 @@ import { GatewayUnavailableError } from '@/lib/radix/gateway';
 import { MAX_BODY } from '@/lib/trollbox';
 import { BLOCKED, isPostable } from '@/lib/trollbox/blocklist';
 import { refsOf } from '@/lib/trollbox/refs';
-import { HOLDER_XRD, latestId, mutedUntil, readMessage, readRoom, weightOf } from '@/lib/trollbox/server';
+import { HOLDER_XRD, latestId, mutedUntil, PRESENT, readMessage, readRoom, weightOf } from '@/lib/trollbox/server';
 import type { NotificationType } from '@/types';
 
 // A read is the same for every reader at the same cursor (nothing in it depends
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
     if (muted) return errors.forbidden(`Holders collapsed three of your lines in a day, so you cannot post until ${muted.toISOString().slice(0, 16).replace('T', ' ')} UTC.`);
 
     const parent = typeof sent.replyTo === 'number' && Number.isInteger(sent.replyTo)
-      ? await prisma.chatMessage.findFirst({ where: { id: sent.replyTo, pageId, deletedAt: null }, select: { id: true, authorId: true } })
+      ? await prisma.chatMessage.findFirst({ where: { id: sent.replyTo, pageId, standing: { in: PRESENT } }, select: { id: true, authorId: true } })
       : null;
     const refs = await refsOf(body, sent.mentions);
     const { id } = await prisma.chatMessage.create({

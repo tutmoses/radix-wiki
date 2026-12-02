@@ -1,8 +1,24 @@
 // The trollbox: the wiki's public room, and a room per Ideas card. `src/lib/trollbox` reads and writes them.
 
-/// One line. A line is never deleted, only moved between states, so the log
-/// keeps its shape: live, hidden by weighted flags, removed by an admin, or
-/// retracted by its author.
+/// Where a line stands. `src/lib/trollbox/server.ts`'s `nextStanding` is the one
+/// rule that moves it.
+enum ChatStanding {
+  /// In the room, open to flags.
+  live
+  /// Collapsed by holders' weighted flags.
+  hidden
+  /// Restored by an admin after a collapse, which is final: flags cannot collapse it again.
+  cleared
+  /// Removed by an admin, who may restore it.
+  removed
+  /// Deleted by its own author, so an admin is not offered a restore.
+  retracted
+
+  @@map("chat_standing")
+}
+
+/// One line. A line is never deleted, only moved between standings, so the log
+/// keeps its shape.
 model ChatMessage {
   id           Int           @id @default(autoincrement())
   authorId     String        @map("author_id")
@@ -17,13 +33,14 @@ model ChatMessage {
   refs         Json          @default("{}")
   /// The author's $XRD when they posted, liquid and staked: the line's shield against flags.
   authorWeight Float         @default(0) @map("author_weight")
-  /// Collapsed by weighted flags.
+  standing     ChatStanding  @default(live)
+  /// When flags collapsed it: kept through a later delete, so a retraction does not
+  /// lift a mute, and cleared by an admin's restore, which un-counts it.
   hiddenAt     DateTime?     @map("hidden_at")
-  /// Removed by its author or an admin.
+  /// Until the contract (`prisma/pending/`): the standing as the deployment before
+  /// it reads it, kept in step by every write. Nothing reads them.
   deletedAt    DateTime?     @map("deleted_at")
-  /// An admin restored it after a collapse, which is final: flags cannot collapse it again.
   clearedAt    DateTime?     @map("cleared_at")
-  /// Deleted by its own author, so an admin is not offered a restore.
   retracted    Boolean       @default(false)
   /// When its state last moved, which is how an open room learns of it.
   moderatedAt  DateTime?     @map("moderated_at")

@@ -1,5 +1,7 @@
-// src/lib/trollbox/server.ts – the trollbox's reads, and the weighted flags that moderate it.
+// src/lib/trollbox/server.ts – the trollbox's reads, the one rule that moves a line's standing, and the weighted flags that moderate it.
 
+import type { ChatStanding } from '@prisma/client';
+import { HttpError } from 'wiki-formant/http';
 import { prisma } from '@/lib/prisma/client';
 import { xrdWeight } from '@/lib/radix/weight';
 import { getXrdRequired } from '@/lib/tags';
@@ -43,6 +45,68 @@ const MUTE_AFTER = 3;
 /** How far back that count looks, and so how long a mute lasts: the oldest collapse ages out. */
 const MUTE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+// --- Standing ---
+
+/** What is done to a line: holders' flags collapse it, an admin restores or removes it, its author retracts it. */
+type Move = 'collapse' | 'restore' | 'remove' | 'retract';
+
+/** A line as a move reads it. */
+type At = { standing: ChatStanding; hiddenAt: Date | null };
+
+/** The standings in which a line is still in the room, collapsed included: what a reply may answer and a room's count counts. */
+export const PRESENT: ChatStanding[] = ['live', 'hidden', 'cleared'];
+
+/**
+ * Where a move takes a line, or the refusal it is answered with: the one rule
+ * every write and every guard on one asks. A restore brings a collapsed line
+ * back cleared, beyond flags, and a removed one back as it stood before the
+ * delete: cleared if flags had collapsed it, else live.
+ */
+export function nextStanding({ standing, hiddenAt }: At, move: Move): ChatStanding {
+  if (standing === 'removed' || standing === 'retracted') {
+    if (move !== 'restore') throw new HttpError(404, 'Not found');
+    // A line its author took back is theirs to keep back.
+    if (standing === 'retracted') throw new HttpError(403, 'Its author deleted this line.');
+    return hiddenAt ? 'cleared' : 'live';
+  }
+  switch (move) {
+    case 'remove': return 'removed';
+    case 'retract': return 'retracted';
+    case 'restore':
+      if (standing !== 'hidden') throw new HttpError(400, 'This line is not collapsed or removed.');
+      return 'cleared';
+    case 'collapse':
+      switch (standing) {
+        case 'live': return 'hidden';
+        case 'hidden': throw new HttpError(400, 'This line is already collapsed.');
+        case 'cleared': throw new HttpError(403, 'An admin restored this line, so it cannot be flagged again.');
+      }
+  }
+}
+
+/**
+ * Moves a line from where it was read, only if it still stands there: false when
+ * another write moved it first. Throws the refusal for a move it cannot make.
+ */
+export async function moveLine(id: number, from: At, move: Move): Promise<boolean> {
+  const to = nextStanding(from, move);
+  const now = new Date();
+  const { count } = await prisma.chatMessage.updateMany({
+    where: { id, standing: from.standing },
+    data: {
+      standing: to,
+      moderatedAt: now,
+      // A collapse counts toward a mute until an admin's restore un-counts it; a delete keeps it.
+      ...(to === 'hidden' ? { hiddenAt: now } : move === 'restore' && { hiddenAt: null }),
+      // Until the contract (`prisma/pending/`): the columns the deployment before this one reads, kept in step.
+      deletedAt: to === 'removed' || to === 'retracted' ? now : null,
+      retracted: to === 'retracted',
+      clearedAt: to === 'cleared' ? now : null,
+    },
+  });
+  return count === 1;
+}
+
 const ROW = {
   select: {
     id: true,
@@ -50,13 +114,11 @@ const ROW = {
     image: true,
     refs: true,
     authorWeight: true,
-    hiddenAt: true,
-    deletedAt: true,
-    retracted: true,
+    standing: true,
     createdAt: true,
     author: { select: { id: true, displayName: true, shortAddress: true, avatarUrl: true } },
     replyTo: {
-      select: { id: true, body: true, image: true, refs: true, hiddenAt: true, deletedAt: true, author: { select: { displayName: true, shortAddress: true } } },
+      select: { id: true, body: true, image: true, refs: true, standing: true, author: { select: { displayName: true, shortAddress: true } } },
     },
     _count: { select: { flags: true } },
   },
@@ -67,21 +129,32 @@ type Row = Awaited<ReturnType<typeof prisma.chatMessage.findMany<typeof ROW>>>[n
 /** A row's stored refs. The column is JSON, and a row written before refs existed holds `{}`. */
 const refsIn = (stored: unknown): Ref[] => (Array.isArray(stored) ? stored as Ref[] : []);
 
+/** A line as the room is shown it. A cleared line reads as live: what it is spared is flags, not readers. */
+function lineOf(row: Row): Message['line'] {
+  switch (row.standing) {
+    case 'live':
+    case 'cleared': return { state: 'live', body: row.body, ...(row.image && { image: row.image }), refs: refsIn(row.refs) };
+    case 'hidden': return { state: 'hidden' };
+    case 'removed': return { state: 'removed' };
+    case 'retracted': return { state: 'retracted' };
+  }
+}
+
+/** Whether a reply quotes a line: a collapsed or deleted one is quoted by nobody, its body withheld here as everywhere. */
+const QUOTED: Record<ChatStanding, boolean> = { live: true, cleared: true, hidden: false, removed: false, retracted: false };
+
 function toMessage(row: Row): Message {
   const standing: Standing = !row.author.shortAddress ? 'guest' : row.authorWeight >= HOLDER_XRD ? 'holder' : 'wallet';
   const parent = row.replyTo;
   return {
     id: row.id,
     author: { id: row.author.id, name: row.author.displayName || row.author.shortAddress, avatarUrl: row.author.avatarUrl, standing },
-    line: row.deletedAt ? { state: row.retracted ? 'retracted' : 'removed' }
-      : row.hiddenAt ? { state: 'hidden' }
-      : { state: 'live', body: row.body, ...(row.image && { image: row.image }), refs: refsIn(row.refs) },
+    line: lineOf(row),
     ...(parent && {
       replyTo: {
         id: parent.id,
         name: parent.author.displayName || parent.author.shortAddress,
-        // A collapsed or deleted line is quoted by nobody: its body is withheld here as everywhere.
-        excerpt: parent.hiddenAt || parent.deletedAt ? null : plainText(parent.body, refsIn(parent.refs)).slice(0, EXCERPT) || (parent.image ? 'a picture' : ''),
+        excerpt: QUOTED[parent.standing] ? plainText(parent.body, refsIn(parent.refs)).slice(0, EXCERPT) || (parent.image ? 'a picture' : '') : null,
       },
     }),
     flagCount: row._count.flags,
@@ -152,10 +225,10 @@ export async function weightOf(userId: string): Promise<number> {
 export async function flagsCollapse(messageId: number): Promise<boolean> {
   const message = await prisma.chatMessage.findUnique({
     where: { id: messageId },
-    select: { authorId: true, authorWeight: true, clearedAt: true, flags: { select: { userId: true, weight: true } } },
+    select: { authorId: true, authorWeight: true, standing: true, flags: { select: { userId: true, weight: true } } },
   });
-  // An admin's restore is final, and the flags that carried the line over the bar outlive it.
-  if (!message || message.clearedAt || message.flags.length < FLAG_FLOOR) return false;
+  // Only a live line falls: an admin's restore is final, and the flags that carried the line over the bar outlive it.
+  if (!message || message.standing !== 'live' || message.flags.length < FLAG_FLOOR) return false;
 
   let author: number;
   let now: number[];

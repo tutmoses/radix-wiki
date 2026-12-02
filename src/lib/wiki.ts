@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma/client';
 import { pagePath, pageUrl } from '@/lib/utils';
 import { parseChartEvents, type NetworkEvent } from '@/lib/radix/events';
 import { getSortOrder, getMetadataKeys, HIDDEN_TAG_PATHS } from '@/lib/tags';
+import { PRESENT } from '@/lib/trollbox/server';
 import type { WikiAuthor, WikiPage, IdeasPage } from '@/types';
 import type { Block, ListBlock, RssFeedBlock } from '@/types/blocks';
 import { blockLimit, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
@@ -271,7 +272,7 @@ export const getIdeasPages = cached('getIdeasBoard',
     });
     // A card's talk is its room: the lines still standing, and when the last was said.
     const replies = pages.length
-      ? await prisma.chatMessage.groupBy({ by: ['pageId'], where: { pageId: { in: pages.map(p => p.id) }, deletedAt: null }, _count: true, _max: { createdAt: true } })
+      ? await prisma.chatMessage.groupBy({ by: ['pageId'], where: { pageId: { in: pages.map(p => p.id) }, standing: { in: PRESENT } }, _count: true, _max: { createdAt: true } })
       : [];
     const byPage = new Map(replies.map(r => [r.pageId, r]));
     const rows = await withAuthors(pages.map(p => ({ ...p, metadata: asMeta(p.metadata), snippet: '' })));
