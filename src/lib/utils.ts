@@ -80,14 +80,65 @@ export async function readSignIn<T>(request: Promise<Response>): Promise<SignInA
 }
 
 /**
- * A refused save that only a reload fixes: the store's 409 for a page that moved
- * on (`stale`) or went (`deleted`), read from the reason its body names. `taken`
- * is fixed in place by picking another slug. Both editors and the MCP write
- * tools read a refusal through this, so none of them guesses it.
+ * Why the wiki refused a write, read from the answer's status and the fields its
+ * body names, never from the message's words or the client's own state. Each
+ * kind has one next move, which the editors say to a person and the MCP write
+ * tools to an agent:
+ *   signed-out:  no session, or one that ended. Sign in again, then resend.
+ *   reload:      the page moved on (`stale`) or went (`deleted`) since it was read. Read it again.
+ *   taken:       another page holds the slug. Pick another.
+ *   forbidden:   not for this account: a balance under the bar (`required`), a locked or someone else's page.
+ *   invalid:     the request is wrong, as the message says. Fix it and resend.
+ *   not-found:   no page at that path.
+ *   busy:        over the write budget. Resend after `retryAfterSec`.
+ *   unavailable: the wiki, its database or the Gateway did not answer, or the request never arrived. Resend shortly.
  */
-const RELOAD_REASONS: readonly ConflictReason[] = ['stale', 'deleted'];
-export const mustReload = (status: number, body: { conflict?: unknown } | null | undefined): boolean =>
-  status === 409 && RELOAD_REASONS.includes(body?.conflict as ConflictReason);
+export type WriteRefusal = { message: string } & (
+  | { kind: 'signed-out' }
+  | { kind: 'reload'; reason: Extract<ConflictReason, 'stale' | 'deleted'> }
+  | { kind: 'taken' }
+  | { kind: 'forbidden'; required: number | null }
+  | { kind: 'invalid' }
+  | { kind: 'not-found' }
+  | { kind: 'busy'; retryAfterSec: number | null }
+  | { kind: 'unavailable' }
+);
+
+/** `res` null is a request that never reached the wiki; `body` is its JSON, or null. */
+export function refusalOf(res: Response | null, body: unknown): WriteRefusal {
+  const b = (body ?? {}) as { error?: unknown; conflict?: unknown; required?: unknown; retryAfterSec?: unknown };
+  const said = typeof b.error === 'string' && b.error ? b.error : null;
+  const status = res?.status ?? 0;
+  if (status === 401) return { kind: 'signed-out', message: said && said !== 'Unauthorized' ? said : 'Your session has ended.' };
+  if (status === 409 && (b.conflict === 'stale' || b.conflict === 'deleted')) return { kind: 'reload', reason: b.conflict, message: said ?? 'The page changed since it was read.' };
+  if (status === 409 && b.conflict === 'taken') return { kind: 'taken', message: said ?? 'Another page already has that slug.' };
+  if (status === 403) return { kind: 'forbidden', required: typeof b.required === 'number' ? b.required : null, message: said ?? 'This account may not make that change.' };
+  if (status === 404) return { kind: 'not-found', message: said ?? 'There is no page at that path.' };
+  if (status === 429) {
+    const header = Number(res?.headers.get('Retry-After'));
+    const retryAfterSec = typeof b.retryAfterSec === 'number' ? b.retryAfterSec : header > 0 ? header : null;
+    return { kind: 'busy', retryAfterSec, message: said ?? 'Too many writes at once.' };
+  }
+  // A 503 says why; anything else at 5xx names only its handler ("Failed to update"), and nothing arriving says nothing.
+  if (!res || status >= 500) return { kind: 'unavailable', message: status === 503 && said ? said : 'The wiki could not finish that just now. Try again in a moment.' };
+  return { kind: 'invalid', message: said ?? `The wiki refused the request (${status}).` };
+}
+
+/** A refusal as a person reads it: the reason, and what to do next where the reason does not say. */
+export function refusalText(refusal: WriteRefusal): string {
+  switch (refusal.kind) {
+    case 'signed-out': return `${refusal.message} Sign in again from the header, then try once more: nothing here is lost.`;
+    case 'busy': return refusal.retryAfterSec ? `${refusal.message} Try again in ${refusal.retryAfterSec} seconds.` : refusal.message;
+    case 'reload':
+    case 'taken':
+    case 'forbidden':
+    case 'invalid':
+    case 'not-found':
+    case 'unavailable':
+      return refusal.message;
+    default: return refusal satisfies never;
+  }
+}
 
 // ========== CONTENT SNIPPET ==========
 

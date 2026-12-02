@@ -8,7 +8,7 @@ import { Button } from '@/components/ui';
 import { useAuth } from '@/hooks';
 import { readAssignee } from '@/lib/assignee';
 import { getMetadataKeys } from '@/lib/tags';
-import { categoryLabel, mustReload, pagePath, sendJson, shortenAddress } from '@/lib/utils';
+import { categoryLabel, pagePath, refusalOf, refusalText, sendJson, shortenAddress } from '@/lib/utils';
 import type { WikiPage } from '@/types';
 
 /**
@@ -46,11 +46,11 @@ export function ClaimRoles({ page }: { page: WikiPage }) {
         metadata: next, baseVersion: page.version,
         revisionMessage: take ? `${me} took the ${role} role` : `${me} stepped down as ${role}`,
       });
-      const data = await res.json().catch(() => ({}));
       if (res.ok) return router.refresh();
-      setError(mustReload(res.status, data) ? 'This card changed since you opened it. Reload and try again.' : data.error || 'Could not save.');
+      const refusal = refusalOf(res, await res.json().catch(() => null));
+      setError(refusal.kind === 'reload' ? 'This card changed since you opened it. Reload and try again.' : refusalText(refusal));
     } catch {
-      setError('Could not save.');
+      setError(refusalText(refusalOf(null, null)));
     } finally {
       setBusy(false);
     }

@@ -19,7 +19,7 @@ import { CardProgress, isOverdue } from '@/components/CardProgress';
 import { checklistProgress } from '@/lib/checklist';
 import { Button } from '@/components/ui';
 import { useAuth, useStore } from '@/hooks';
-import { bannerPalette, categoryLabel, cn, mustReload, pagePath, sendJson } from '@/lib/utils';
+import { bannerPalette, categoryLabel, cn, pagePath, refusalOf, refusalText, sendJson, type WriteRefusal } from '@/lib/utils';
 import { Covered, PageBanner } from 'wiki-formant/banner';
 import { describe } from 'wiki-formant/metadata';
 import { openingText } from 'wiki-formant/text';
@@ -267,6 +267,13 @@ export type SavePhase =
   | { kind: 'saving' }
   | { kind: 'conflict'; message: string };
 
+/**
+ * Where a refused save leaves an editor: stopped on a conflict when only a
+ * reload fixes it, else editing, with the refusal's reason and next move.
+ */
+export const savePhaseAfter = (refusal: WriteRefusal): SavePhase =>
+  refusal.kind === 'reload' ? { kind: 'conflict', message: refusal.message } : { kind: 'editing', error: refusalText(refusal) };
+
 export function ConflictNotice({ message }: { message: string }) {
   return (
     <div data-callout="warning">
@@ -308,11 +315,8 @@ export function HomepageView({ page, news = [], isEditing }: { page: WikiPage | 
       const res = await sendJson('/api/wiki', 'PUT', { title: page?.title, content, bannerImage, baseVersion: page?.version });
       // The view may keep this instance across the navigation, so it leaves in the editing phase.
       if (res.ok) { setSave({ kind: 'editing', error: null }); router.push('/'); return; }
-      const body = await res.json().catch(() => null);
-      setSave(mustReload(res.status, body)
-        ? { kind: 'conflict', message: body?.error || 'The homepage changed since it was opened.' }
-        : { kind: 'editing', error: body?.error || 'Failed to save.' });
-    } catch { setSave({ kind: 'editing', error: 'Failed to save: the request did not reach the wiki.' }); }
+      setSave(savePhaseAfter(refusalOf(res, await res.json().catch(() => null))));
+    } catch { setSave(savePhaseAfter(refusalOf(null, null))); }
   }
   const isSaving = save.kind === 'saving';
   const canSave = save.kind === 'editing' && !uploading;

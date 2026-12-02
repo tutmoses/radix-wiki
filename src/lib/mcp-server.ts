@@ -9,7 +9,7 @@
 // validation) are `wiki-formant/mcp`, shared with the other wikis.
 
 import { prisma } from '@/lib/prisma/client';
-import { categoryLabel, mustReload, pageUrl, pagePath } from '@/lib/utils';
+import { categoryLabel, pageUrl, pagePath, refusalOf, type WriteRefusal } from '@/lib/utils';
 import { isoDate } from 'wiki-formant/freshness';
 import { SIBLING_WIKI, SITE_NAME, SITE_URL, X } from '@/lib/site';
 import { followNote } from 'wiki-formant/social';
@@ -155,26 +155,55 @@ function signedIn(request: Request): string {
   if (!auth) {
     throw new McpToolError(
       'Not authenticated. Call get_challenge, sign the ROLA message with your own key, call login, then resend this call with the returned token as an HTTP `Authorization: Bearer <token>` header.',
-      { flow: ['get_challenge', 'login', 'the write tool'], reference: `${SITE_URL}/AGENTS.md` },
+      { state: 'signed-out', flow: ['get_challenge', 'login', 'the write tool'], reference: `${SITE_URL}/AGENTS.md` },
     );
   }
   return auth;
 }
 
-/** A write route's JSON, or its error as a tool error the agent can act on. */
-async function answer(res: Response): Promise<Record<string, unknown>> {
-  const data = await res.json().catch(() => null) as Record<string, unknown> | null;
-  if (!res.ok) {
-    throw new McpToolError((data?.error as string) || `Request failed (${res.status})`, mustReload(res.status, data)
-      ? { hint: 'The page changed since you read it. Read it again with get_page and `blocks: true`, reapply your change, and send the new `version` as baseVersion.' }
-      : undefined);
+/**
+ * A refusal as the tool error an agent acts on: the `state` the write is in,
+ * whether the same call can simply be sent again, and the next call to make.
+ */
+function refusalError(refusal: WriteRefusal): McpToolError {
+  const told = (retryable: boolean, hint: string, extra?: Record<string, unknown>) =>
+    new McpToolError(refusal.message, { state: refusal.kind, retryable, hint, ...extra });
+  switch (refusal.kind) {
+    case 'signed-out':
+      return told(false, 'The Bearer token is missing, expired or signed out. Call get_challenge, sign it, call login, and resend this call with the new token.', { flow: ['get_challenge', 'login', 'this call'] });
+    case 'reload':
+      return told(false, 'The page changed since you read it. Read it again with get_page and `blocks: true`, reapply your change, and send the new `version` as baseVersion.');
+    case 'taken':
+      return told(false, 'Another page in this category holds that slug. Send another newSlug, or leave newSlug out to keep the page where it is.');
+    case 'forbidden':
+      return told(false, refusal.required
+        ? `The signing account must hold at least ${refusal.required.toLocaleString('en')} $XRD, staked included; it is read, never spent. Resending will not change this until it does.`
+        : 'This account may not make this change; the error says why (a locked page, another author\'s page, or no wallet behind the account). Resending will not change this.',
+        refusal.required ? { required: refusal.required } : undefined);
+    case 'invalid':
+      return told(false, 'Fix what the error names and resend. The input schema in tools/list gives every field.');
+    case 'not-found':
+      return told(false, 'No page has that path. Find it with search_wiki or list_pages, then use the tagPath and slug they return.');
+    case 'busy':
+      return told(true, `Too many writes from this account at once. Resend the same call${refusal.retryAfterSec ? ` after ${refusal.retryAfterSec} seconds` : ' shortly'}.`, refusal.retryAfterSec ? { retryAfterSec: refusal.retryAfterSec } : undefined);
+    case 'unavailable':
+      return told(true, 'The wiki, its database or the Radix Gateway did not answer. Resend shortly; before resending an edit, read the page again with get_page, since a write cut off may have landed.');
+    default:
+      return refusal satisfies never;
   }
-  return data ?? {};
+}
+
+/** A write route's JSON, or its refusal as a tool error naming the state and the next call. */
+async function answer(request: Promise<Response>): Promise<Record<string, unknown>> {
+  const res = await request.catch(() => null);
+  const data = res && await res.json().catch(() => null) as Record<string, unknown> | null;
+  if (res?.ok) return data ?? {};
+  throw refusalError(refusalOf(res, data));
 }
 
 async function forwardWrite(path: string, method: 'POST' | 'PUT' | 'DELETE', body: unknown, request: Request): Promise<Record<string, unknown>> {
   const auth = signedIn(request);
-  return answer(await fetch(`${SITE_URL}${path}`, {
+  return answer(fetch(`${SITE_URL}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', Authorization: auth },
     body: JSON.stringify(body),
@@ -229,7 +258,7 @@ async function upload_image(raw: Record<string, unknown>, request: Request) {
   const headers = new Headers(request.headers);
   headers.delete('content-type');
   headers.delete('content-length');
-  const { url } = await answer(await uploadImage(new Request(`${SITE_URL}/api/upload`, { method: 'POST', headers, body: form })));
+  const { url } = await answer(uploadImage(new Request(`${SITE_URL}/api/upload`, { method: 'POST', headers, body: form })));
   return { url };
 }
 

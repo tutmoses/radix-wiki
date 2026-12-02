@@ -11,12 +11,12 @@ import { PageActions } from '@/components/PageActions';
 import { EmptyState, Highlight } from 'wiki-formant/react-server';
 import { Button, Input } from '@/components/ui';
 import { useAuth, useStore } from '@/hooks';
-import { mustReload, pagePath, sendJson } from '@/lib/utils';
+import { pagePath, refusalOf, refusalText, sendJson } from '@/lib/utils';
 import { isReservedSlug } from '@/lib/path';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { isAuthorOnlyPath, isLockedPage, isWithin, deleteRight, canEditAuthorOnlyPage, getMetadataKeys, getXrdRequired, XRD_NOT_A_FEE, type MetadataKeyDefinition } from '@/lib/tags';
 import { createBlock } from '@/lib/block-utils';
-import { ArticleBlocksEditor, Banner, ConflictNotice, type SavePhase } from './PageContent';
+import { ArticleBlocksEditor, Banner, ConflictNotice, savePhaseAfter, type SavePhase } from './PageContent';
 import { pageHeadings } from '@/lib/html';
 import type { WikiPage, PageMetadata } from '@/types';
 import type { Block } from '@/types/blocks';
@@ -341,15 +341,16 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
       const res = page
         ? await sendJson(`/api/wiki${pagePath(tagPath, slug)}`, 'PUT', { title, content, bannerImage, metadata, newSlug, editorIds, verified, baseVersion: page.version, revisionMessage: revisionMessage.trim() || undefined })
         : await sendJson('/api/wiki', 'POST', { title, content, bannerImage, metadata, tagPath, slug: newSlug || slug || undefined });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
       // Saving stays the phase until the load replaces the editor. A taken slug
-      // is an edit the reader can make and save again; only a reload fixes the rest.
-      if (res.ok) {
+      // is an edit the reader can make and save again; only a reload fixes a page that moved.
+      if (res.ok && data) {
         if (data.isFirstContribution) toast.carry('Your first contribution! Welcome to the wiki.');
         window.location.href = pagePath(data.tagPath, data.slug);
-      } else if (mustReload(res.status, data)) setPhase({ kind: 'conflict', message: data.error || 'This page changed since it was opened.' });
-      else setPhase({ kind: 'editing', error: data.error || 'Failed to save.' });
-    } catch { setPhase({ kind: 'editing', error: 'Failed to save.' }); }
+        return;
+      }
+      setPhase(savePhaseAfter(refusalOf(res, data)));
+    } catch { setPhase(savePhaseAfter(refusalOf(null, null))); }
   };
 
   const handleDelete = async () => {
@@ -359,12 +360,9 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
       const r = await fetch(`/api/wiki/${page.tagPath}/${page.slug}`, { method: 'DELETE' });
       // Deleting stays the phase until the navigation replaces the editor.
       if (r.ok) { router.push(`/${page.tagPath}`); return; }
-      // The server says why: a lock, someone else's page, or a wallet below the bar.
-      const reason = (await r.json().catch(() => null) as { error?: string } | null)?.error;
-      setPhase({ kind: 'editing', error: reason ? `The page was not deleted: ${reason}` : 'The page could not be deleted. Try again.' });
-      return;
-    } catch { /* reported below */ }
-    setPhase({ kind: 'editing', error: 'The page could not be deleted. Try again.' });
+      // The server says why: a lock, someone else's page, a wallet below the bar, or an ended session.
+      setPhase({ kind: 'editing', error: `The page was not deleted. ${refusalText(refusalOf(r, await r.json().catch(() => null)))}` });
+    } catch { setPhase({ kind: 'editing', error: `The page was not deleted. ${refusalText(refusalOf(null, null))}` }); }
   };
 
   const canSave = (isCreating ? !!title.trim() : true) && gate.kind !== 'refused' && !uploading;

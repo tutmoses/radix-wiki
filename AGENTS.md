@@ -94,6 +94,15 @@ the stored blocks with their ids and the page's `version`, which goes back as
 `baseVersion`. An edit made after someone else's is refused rather than
 written over it.
 
+A refused write tool answers an error carrying `state`, `retryable` and a
+`hint` naming the next call. `signed-out`: log in again. `reload`: read the
+page again and reapply. `taken`: send another `newSlug`. `forbidden`: not for
+this account (`required` gives the $XRD bar). `invalid`: fix the arguments.
+`not-found`: find the page with `search_wiki`. `busy` and `unavailable` are
+retryable: send the same call again, after `retryAfterSec` where it is given.
+`login` answers `refused` for a proof to sign again, and a retryable error
+when the wiki could not check it.
+
 The REST API under `/api/wiki` backs the same operations for non-MCP clients,
 with the same server-side rules; every endpoint, body and response is in
 [radix.wiki/openapi.json](https://radix.wiki/openapi.json) (OpenAPI 3.1). Note
