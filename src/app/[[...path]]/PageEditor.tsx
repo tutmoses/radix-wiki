@@ -16,11 +16,12 @@ import { isReservedSlug } from '@/lib/path';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { isAuthorOnlyPath, isLockedPage, isWithin, deleteRight, canEditAuthorOnlyPage, getMetadataKeys, getXrdRequired, XRD_NOT_A_FEE, type MetadataKeyDefinition } from '@/lib/tags';
 import { createBlock } from '@/lib/block-utils';
-import { ArticleBlocksEditor, Banner, ConflictNotice, savePhaseAfter, type SavePhase } from './PageContent';
+import { ArticleBlocksEditor, Banner, ConflictNotice, saveWords } from './PageContent';
 import { pageHeadings } from '@/lib/html';
 import type { WikiPage, PageMetadata } from '@/types';
 import type { Block } from '@/types/blocks';
-import { RailHeadings, toast, useSaveShortcut, useTypeahead, useUnsavedChanges, useClickOutside } from 'wiki-formant/react';
+import { RailHeadings, toast, useSavePhase, useSaveShortcut, useTypeahead, useUnsavedChanges, useClickOutside } from 'wiki-formant/react';
+import { canStartSave } from 'wiki-formant/save';
 import { WikiLine } from 'wiki-formant/editor';
 import { assigneeName } from '@/lib/assignee';
 
@@ -227,9 +228,6 @@ function EditorWhitelist({ editors: list, onAdd, onRemove }: {
 }
 
 // ========== PAGE EDITOR ==========
-// A save's phases, and a delete, so a save and a delete never overlap.
-type Phase = SavePhase | { kind: 'deleting' };
-
 /**
  * The $XRD gate, asked before any writing happens rather than met as a 403
  * after the save. `unknown` is a check that did not answer (an unreadable
@@ -285,7 +283,10 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
   const headings = useMemo(() => pageHeadings(title, content), [title, content]);
   const patch = (p: Partial<Fields>) => setFields(f => ({ ...f, ...p }));
   const [editors, setEditors] = useState<Editors>(initial.editorIds.length ? { status: 'loading' } : { status: 'loaded', users: [] });
-  const [phase, setPhase] = useState<Phase>({ kind: 'editing', error: null });
+  // A save's phases, and a delete, so a save and a delete never overlap.
+  const write = useSavePhase<{ kind: 'deleting' }>();
+  // The required metadata fields the last save was refused for.
+  const [missing, setMissing] = useState<string[]>([]);
   const [revisionMessage, setRevisionMessage] = useState('');
   const [verified, setVerified] = useState(false);
   const [gate, setGate] = useState<Gate>({ kind: 'checking' });
@@ -319,54 +320,60 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
   const dirty = fields !== initial && JSON.stringify(fields) !== JSON.stringify(initial);
   // An image still uploading is unsaved work too: leaving or saving now would lose it.
   const uploading = useStore(s => s.uploads > 0);
-  // A save leaves by a full page load, which would trip the guard it just passed.
-  const confirmLeave = useUnsavedChanges((dirty || uploading) && phase.kind !== 'saving');
+  // A save that lands leaves by a full page load, so `saved` is the editor on
+  // its way out: it reads as Saving... and starts nothing more.
+  const isSaving = write.phase.kind === 'saving' || write.phase.kind === 'saved';
+  const canStart = canStartSave(write.phase) && write.phase.kind !== 'saved';
+  // The load would trip the guard the save just passed.
+  const confirmLeave = useUnsavedChanges((dirty || uploading) && !isSaving);
+
+  const refuse = (error: string) => write.set({ kind: 'failed', error, retryable: false, status: null });
 
   const save = async () => {
-    if (!title.trim()) { setPhase({ kind: 'editing', error: 'Title is required.' }); return; }
+    setMissing([]);
+    if (!title.trim()) return refuse('Title is required.');
     // The empty slug is the category's own hub article, so a new page never takes it.
     const newSlug = slugifyHeading(shownSlug);
-    if (isCreating && !newSlug && !slug) { setPhase({ kind: 'editing', error: 'Add a slug: the title has no letters or digits to make one from.' }); return; }
-    const missing = metadataKeys.filter(k => k.required && !metadata[k.key]?.trim());
-    if (missing.length > 0) {
-      setPhase({ kind: 'editing', error: `Missing required metadata: ${missing.map(k => k.label).join(', ')}.`, missing: missing.map(k => k.key) });
-      return;
+    if (isCreating && !newSlug && !slug) return refuse('Add a slug: the title has no letters or digits to make one from.');
+    const unfilled = metadataKeys.filter(k => k.required && !metadata[k.key]?.trim());
+    if (unfilled.length > 0) {
+      setMissing(unfilled.map(k => k.key));
+      return refuse(`Missing required metadata: ${unfilled.map(k => k.label).join(', ')}.`);
     }
-    setPhase({ kind: 'saving' });
-    try {
-      // A new page always POSTs: the route gives a slug that is already taken a
-      // suffix, where a PUT would have overwritten the page holding it. An edit
-      // names the version it opened, so a save made meanwhile is a 409 to reload
-      // from rather than an edit silently written over.
-      const res = page
-        ? await sendJson(`/api/wiki${pagePath(tagPath, slug)}`, 'PUT', { title, content, bannerImage, metadata, newSlug, editorIds, verified, baseVersion: page.version, revisionMessage: revisionMessage.trim() || undefined })
-        : await sendJson('/api/wiki', 'POST', { title, content, bannerImage, metadata, tagPath, slug: newSlug || slug || undefined });
-      const data = await res.json().catch(() => null);
-      // Saving stays the phase until the load replaces the editor. A taken slug
-      // is an edit the reader can make and save again; only a reload fixes a page that moved.
-      if (res.ok && data) {
-        if (data.isFirstContribution) toast.carry('Your first contribution! Welcome to the wiki.');
-        window.location.href = pagePath(data.tagPath, data.slug);
-        return;
-      }
-      setPhase(savePhaseAfter(refusalOf(res, data)));
-    } catch { setPhase(savePhaseAfter(refusalOf(null, null))); }
+    // A new page always POSTs: the route gives a slug that is already taken a
+    // suffix, where a PUT would have overwritten the page holding it. An edit
+    // names the version it opened, so a save made meanwhile is a 409 to reload
+    // from rather than an edit silently written over. A taken slug is an edit
+    // the reader can make and save again; only a reload fixes a page that moved.
+    const landed = await write.save(() => page
+      ? sendJson(`/api/wiki${pagePath(tagPath, slug)}`, 'PUT', { title, content, bannerImage, metadata, newSlug, editorIds, verified, baseVersion: page.version, revisionMessage: revisionMessage.trim() || undefined })
+      : sendJson('/api/wiki', 'POST', { title, content, bannerImage, metadata, tagPath, slug: newSlug || slug || undefined }), saveWords);
+    if (landed) {
+      const data = landed.body as WikiPage & { isFirstContribution?: boolean };
+      if (data.isFirstContribution) toast.carry('Your first contribution! Welcome to the wiki.');
+      window.location.href = pagePath(data.tagPath, data.slug);
+    }
   };
 
   const handleDelete = async () => {
     if (!page || !confirm('Delete this page? Its history keeps every revision, and restoring one brings it back.')) return;
-    setPhase({ kind: 'deleting' });
+    setMissing([]);
+    write.set({ kind: 'deleting' });
+    // The server says why: a lock, someone else's page, a wallet below the bar, or an ended session.
+    const notDeleted = (r: Response | null, body: unknown) => {
+      const refusal = refusalOf(r, body);
+      write.set({ kind: 'failed', error: `The page was not deleted. ${refusalText(refusal)}`, retryable: refusal.kind === 'busy' || refusal.kind === 'unavailable', status: r?.status ?? null });
+    };
     try {
       const r = await fetch(`/api/wiki/${page.tagPath}/${page.slug}`, { method: 'DELETE' });
       // Deleting stays the phase until the navigation replaces the editor.
       if (r.ok) { router.push(`/${page.tagPath}`); return; }
-      // The server says why: a lock, someone else's page, a wallet below the bar, or an ended session.
-      setPhase({ kind: 'editing', error: `The page was not deleted. ${refusalText(refusalOf(r, await r.json().catch(() => null)))}` });
-    } catch { setPhase({ kind: 'editing', error: `The page was not deleted. ${refusalText(refusalOf(null, null))}` }); }
+      notDeleted(r, await r.json().catch(() => null));
+    } catch { notDeleted(null, null); }
   };
 
   const canSave = (isCreating ? !!title.trim() : true) && gate.kind !== 'refused' && !uploading;
-  useSaveShortcut(() => { if (canSave && phase.kind === 'editing') save(); });
+  useSaveShortcut(() => { if (canSave && canStart) save(); });
 
   const back = <Link href={viewPath}><Button variant="secondary"><ArrowLeft size={18} />Back</Button></Link>;
   if (page && user && isAuthorOnlyPath(page.tagPath) && !canEditAuthorOnlyPage(page, user.id)) {
@@ -382,7 +389,6 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
   const right = page && user ? deleteRight(page, user.id).kind : 'refused';
   const canDelete = right === 'author' || (right === 'board' && gate.kind === 'allowed');
   const backHref = isCreating ? `/${tagPath}` : viewPath;
-  const isSaving = phase.kind === 'saving';
   const saveLabel = isCreating ? (isSaving ? 'Creating...' : 'Create Page') : (isSaving ? 'Saving...' : 'Save Changes');
 
   return (
@@ -395,7 +401,7 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
       {/* A child of the article, not the header, so it stays stuck for the whole edit. */}
       <div className="editor-bar">
         <Link href={backHref} onClick={e => { if (!confirmLeave()) e.preventDefault(); }} className="row link-muted"><ArrowLeft size={16} /><span>{isCreating ? 'Back to Category' : 'Back to Page'}</span></Link>
-        <Button onClick={save} disabled={phase.kind !== 'editing' || !canSave} size="sm" title={uploading ? 'Saves once the image has uploaded' : 'Save (⌘S)'}><Save size={16} />{uploading ? 'Uploading...' : saveLabel}</Button>
+        <Button onClick={save} disabled={!canStart || !canSave} size="sm" title={uploading ? 'Saves once the image has uploaded' : 'Save (⌘S)'}><Save size={16} />{uploading ? 'Uploading...' : saveLabel}</Button>
       </div>
       <header className="stack page-editor-head">
         {gate.kind === 'refused' ? (
@@ -403,8 +409,8 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
         ) : gate.kind !== 'allowed' ? (
           <div data-callout="info"><p>{isCreating ? 'Creating a page in' : 'Editing the page at'} <code>{isCreating ? `/${tagPath}` : viewPath}</code> requires holding <strong>{getXrdRequired(isCreating ? 'create' : 'edit', tagPath).toLocaleString('en-US')} XRD</strong> in your connected wallet. {XRD_NOT_A_FEE}</p></div>
         ) : null}
-        {phase.kind === 'editing' && phase.error && <div data-callout="error"><p>{phase.error}</p></div>}
-        {phase.kind === 'conflict' && <ConflictNotice message={phase.message} />}
+        {write.phase.kind === 'failed' && <div data-callout="error"><p>{write.phase.error}</p></div>}
+        {write.phase.kind === 'conflict' && <ConflictNotice message={write.phase.error} />}
         <input type="text" id={slugifyHeading(title) || undefined} value={title} onChange={e => patch({ title: e.target.value })} placeholder="Page Title" className="input-ghost text-h1 font-bold" autoFocus={isCreating} />
         <div className="slug-editor">
           <Link2 size={14} />
@@ -427,7 +433,7 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
         )}
       </header>
       <Banner src={bannerImage} editable onUpload={url => patch({ bannerImage: url })} onRemove={() => patch({ bannerImage: null })} />
-      <MetadataFields metadataKeys={metadataKeys} metadata={metadata} onChange={m => patch({ metadata: m })} invalidKeys={phase.kind === 'editing' ? phase.missing : undefined} />
+      <MetadataFields metadataKeys={metadataKeys} metadata={metadata} onChange={m => patch({ metadata: m })} invalidKeys={missing} />
       {isAuthor && isAuthorOnlyPath(tagPath) && !isCreating && (
         <EditorWhitelist
           editors={editors}
@@ -438,8 +444,8 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
       <ArticleBlocksEditor content={content} onChange={c => patch({ content: c })} />
       {canDelete && (
         <div className="section-divider">
-          <Button variant="ghost" size="sm" onClick={handleDelete} disabled={isSaving || phase.kind === 'deleting'} className="text-error hover:bg-error/10">
-            <Trash2 size={16} />{phase.kind === 'deleting' ? 'Deleting...' : 'Delete Page'}
+          <Button variant="ghost" size="sm" onClick={handleDelete} disabled={isSaving || write.phase.kind === 'deleting'} className="text-error hover:bg-error/10">
+            <Trash2 size={16} />{write.phase.kind === 'deleting' ? 'Deleting...' : 'Delete Page'}
           </Button>
         </div>
       )}

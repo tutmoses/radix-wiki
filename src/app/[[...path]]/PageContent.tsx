@@ -19,7 +19,7 @@ import { CardProgress, isOverdue } from '@/components/CardProgress';
 import { checklistProgress } from '@/lib/checklist';
 import { Button } from '@/components/ui';
 import { useAuth, useStore } from '@/hooks';
-import { bannerPalette, categoryLabel, cn, pagePath, refusalOf, refusalText, sendJson, type WriteRefusal } from '@/lib/utils';
+import { bannerPalette, categoryLabel, cn, pagePath, refusalOf, refusalText, sendJson } from '@/lib/utils';
 import { Covered, PageBanner } from 'wiki-formant/banner';
 import { describe } from 'wiki-formant/metadata';
 import { openingText } from 'wiki-formant/text';
@@ -31,7 +31,8 @@ import { categoryHref, type Control, type FacetControlGroup, type FacetFilters, 
 import { createBlock } from '@/lib/block-utils';
 import { freshnessBanner, relativeTime } from 'wiki-formant/freshness';
 import { ArticleMeta, FacetBar, FacetSummary, PageWithInfobox, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
-import { RailHeadings, toast, useSaveShortcut, useUnsavedChanges } from 'wiki-formant/react';
+import { RailHeadings, toast, useSavePhase, useSaveShortcut, useUnsavedChanges, type SaveWords } from 'wiki-formant/react';
+import { canStartSave } from 'wiki-formant/save';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
 import type { WikiPage } from '@/types';
@@ -256,23 +257,8 @@ function ResultsBar({ name, tagPath, total, shown, sort, filters, letter, clearH
 const EDIT_AUTH = { title: 'Connect your wallet to edit', reason: 'Editing needs a connected Radix wallet holding the $XRD minimum for this page.' };
 
 // ========== SAVE PHASE ==========
-/**
- * A save's phases, as both editors run them: one thing happens at a time. A
- * save refused because the page moved on stays refused: its baseVersion is
- * stale, and only a reload gives the editor the version to build on.
- */
-export type SavePhase =
-  /** `missing` names the required metadata fields the last save was refused for. */
-  | { kind: 'editing'; error: string | null; missing?: string[] }
-  | { kind: 'saving' }
-  | { kind: 'conflict'; message: string };
-
-/**
- * Where a refused save leaves an editor: stopped on a conflict when only a
- * reload fixes it, else editing, with the refusal's reason and next move.
- */
-export const savePhaseAfter = (refusal: WriteRefusal): SavePhase =>
-  refusal.kind === 'reload' ? { kind: 'conflict', message: refusal.message } : { kind: 'editing', error: refusalText(refusal) };
+/** A refused save in both editors' words: the refusal's reason, and its next move where the reason does not say. */
+export const saveWords: SaveWords = (_status, body, res) => refusalText(refusalOf(res, body));
 
 export function ConflictNotice({ message }: { message: string }) {
   return (
@@ -289,7 +275,7 @@ export function HomepageView({ page, news = [], isEditing }: { page: WikiPage | 
   const connect = useStore(s => s.connect);
   const [content, setContent] = useState<Block[]>((page?.content as unknown as Block[]) || []);
   const [bannerImage, setBannerImage] = useState<string | null>(page?.bannerImage || null);
-  const [save, setSave] = useState<SavePhase>({ kind: 'editing', error: null });
+  const write = useSavePhase();
   // The homepage's h1 is for screen readers only, so its "On this page" opens on
   // the prose's sections rather than the title.
   const headings = useMemo(() => pageHeadings('', content), [content]);
@@ -302,24 +288,18 @@ export function HomepageView({ page, news = [], isEditing }: { page: WikiPage | 
   const dirty = JSON.stringify({ content, bannerImage }) !== JSON.stringify({ content: page?.content || [], bannerImage: page?.bannerImage || null });
   // An image still uploading is unsaved work too: leaving or saving now would lose it.
   const uploading = useStore(s => s.uploads > 0);
-  const confirmLeave = useUnsavedChanges(isEditing && (dirty || uploading) && save.kind !== 'saving');
-  useSaveShortcut(() => { if (isEditing && save.kind === 'editing' && !uploading) handleSave(); });
+  const canSave = canStartSave(write.phase) && !uploading;
+  const confirmLeave = useUnsavedChanges(isEditing && (dirty || uploading) && write.phase.kind !== 'saving');
+  useSaveShortcut(() => { if (isEditing && canSave) handleSave(); });
 
   if (isEditing && status !== 'signed-in') return <AuthRequired status={status} {...EDIT_AUTH} backHref="/" />;
 
   async function handleSave() {
-    setSave({ kind: 'saving' });
-    try {
-      // The version it opened, so a save made meanwhile (a routine's, say) is a
-      // 409 to reload from rather than a revision silently written over.
-      const res = await sendJson('/api/wiki', 'PUT', { title: page?.title, content, bannerImage, baseVersion: page?.version });
-      // The view may keep this instance across the navigation, so it leaves in the editing phase.
-      if (res.ok) { setSave({ kind: 'editing', error: null }); router.push('/'); return; }
-      setSave(savePhaseAfter(refusalOf(res, await res.json().catch(() => null))));
-    } catch { setSave(savePhaseAfter(refusalOf(null, null))); }
+    // The version it opened, so a save made meanwhile (a routine's, say) is a
+    // 409 to reload from rather than a revision silently written over.
+    if (await write.save(() => sendJson('/api/wiki', 'PUT', { title: page?.title, content, bannerImage, baseVersion: page?.version }), saveWords)) router.push('/');
   }
-  const isSaving = save.kind === 'saving';
-  const canSave = save.kind === 'editing' && !uploading;
+  const isSaving = write.phase.kind === 'saving';
 
   if (isEditing) {
     return (
@@ -329,8 +309,8 @@ export function HomepageView({ page, news = [], isEditing }: { page: WikiPage | 
           <Button onClick={handleSave} disabled={!canSave} size="sm" title="Save (⌘S)"><Save size={16} />{uploading ? 'Uploading...' : isSaving ? 'Saving...' : 'Save Changes'}</Button>
         </div>
         <h1 id="edit-homepage">Edit Homepage</h1>
-        {save.kind === 'editing' && save.error && <div data-callout="error"><p>{save.error}</p></div>}
-        {save.kind === 'conflict' && <ConflictNotice message={save.message} />}
+        {write.phase.kind === 'failed' && <div data-callout="error"><p>{write.phase.error}</p></div>}
+        {write.phase.kind === 'conflict' && <ConflictNotice message={write.phase.error} />}
         <div data-callout="info"><p>Editing the homepage requires holding <strong>{getXrdRequired('edit', '').toLocaleString('en-US')} XRD</strong> in your connected wallet. {XRD_NOT_A_FEE}</p></div>
         <Banner src={bannerImage} editable onUpload={setBannerImage} onRemove={() => setBannerImage(null)} />
         <ArticleBlocksEditor content={content} onChange={setContent} />
