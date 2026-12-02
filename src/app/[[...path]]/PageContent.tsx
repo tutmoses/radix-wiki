@@ -8,7 +8,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { ArrowLeft, ArrowRight, Save, Plus, Upload, X, Image as ImageIcon, ArrowDownAZ, RefreshCw, Rss, SlidersHorizontal } from 'lucide-react';
-import { BlockRenderer, findInfobox, infoboxHasContent, InfoboxSidebar, PageThumb } from '@/components/BlockRenderer';
+import { BlockRenderer, findInfobox, infoboxHasContent, InfoboxSidebar, pageCover } from '@/components/BlockRenderer';
 import { UserAvatar } from '@/components/UserAvatar';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageActions } from '@/components/PageActions';
@@ -20,7 +20,7 @@ import { checklistProgress } from '@/lib/checklist';
 import { Button } from '@/components/ui';
 import { useAuth, useStore } from '@/hooks';
 import { bannerPalette, categoryLabel, cn, mustReload, pagePath, sendJson } from '@/lib/utils';
-import { PageBanner } from 'wiki-formant/banner';
+import { Covered, PageBanner } from 'wiki-formant/banner';
 import { describe } from 'wiki-formant/metadata';
 import { openingText } from 'wiki-formant/text';
 import { seeAlsoHeading, slugifyHeading } from 'wiki-formant/headings';
@@ -96,7 +96,7 @@ function PageMeta({ page }: { page: WikiPage }) {
 }
 
 // ========== BANNER ==========
-export function Banner({ src, title, tagPath, editable, onUpload, onRemove, children }: { src?: string | null; title?: string; tagPath?: string; editable?: boolean; onUpload?: (url: string) => void; onRemove?: () => void; children?: ReactNode }) {
+export function Banner({ src, title, href = '/', editable, onUpload, onRemove, children }: { src?: string | null; title?: string; href?: string; editable?: boolean; onUpload?: (url: string) => void; onRemove?: () => void; children?: ReactNode }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   // Numbers each upload; a later one, or Remove, supersedes it, so its picture never lands after.
@@ -134,12 +134,12 @@ export function Banner({ src, title, tagPath, editable, onUpload, onRemove, chil
     );
   }
 
-  // A page without a picture of its own is headed by art seeded by its title and section, in the section's palette.
+  // A page without a picture of its own is headed by art seeded by its address, in its section's palette: the art every link to it wears (`pageCover`).
   return (
     <PageBanner
-      seed={(title ?? '') + (tagPath ?? '')}
+      seed={href}
       className="banner-container"
-      style={src ? undefined : bannerPalette(tagPath ?? '')}
+      style={src ? undefined : bannerPalette(href.slice(1))}
       picture={src && <Image src={src} alt={title ? `${title} banner` : 'Page banner'} fill className="banner-image" sizes="100vw" priority />}
     >
       {children && <div className="banner-overlay-left">{children}</div>}
@@ -179,7 +179,7 @@ export interface SubcategorySummary {
   /** Pages anywhere in this subcategory's subtree. */
   total: number;
   /** What its group lists: its first few articles, then its sections. */
-  links: PageRef[];
+  links: (PageRef & { picture?: string | null })[];
 }
 
 /**
@@ -415,7 +415,7 @@ function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filte
               {pages.map(p => (
                 <Link key={p.id} href={pagePath(p.tagPath, p.slug)} className="group">
                   <div className="page-card">
-                    <PageThumb page={p}><h3 className="page-card-title">{p.title}</h3></PageThumb>
+                    <Covered cover={pageCover} href={pagePath(p.tagPath, p.slug)} picture={p.bannerImage} label={p.title} as="h3" />
                     <div className="page-card-body">
                       {p.metadata?.status && <small className="text-text-muted">{p.metadata.status}</small>}
                       {(() => { const snippet = (p.metadata as Record<string, string> | null)?.excerpt || p.snippet || describe(openingText(p.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
@@ -482,7 +482,7 @@ export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters
     <section className="stack-sm" aria-label="Sections">
       {hub && !listing && hubControls}
       {/* Each subcategory lists what it holds, so a container category names its pages rather than a second page of cards. */}
-      <SectionIndex link={Link} groups={subcategories.map(child => ({
+      <SectionIndex link={Link} cover={pageCover} groups={subcategories.map(child => ({
         title: child.name, href: child.href, blurb: child.description, count: child.total, pages: child.links,
         more: child.total === 0 ? 'Browse section →' : `All ${child.total} page${child.total === 1 ? '' : 's'} →`,
       }))} />
@@ -521,7 +521,7 @@ export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters
 }
 
 // ========== SEE ALSO ==========
-type RelatedPage = Pick<WikiPage, 'id' | 'title' | 'slug' | 'tagPath'> & { snippet?: string };
+type RelatedPage = Pick<WikiPage, 'id' | 'title' | 'slug' | 'tagPath' | 'bannerImage'> & { snippet?: string };
 /** `sharedFacet` names the axis the ranking found in common, so the heading can be the way into the whole set. */
 export type RelatedPages = { pages: RelatedPage[]; sharedFacet: SharedFacet | null };
 
@@ -583,7 +583,8 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
           opens the filtered category holding the rest. */}
       <SeeAlso
         link={Link}
-        pages={related.pages.map(p => ({ href: pagePath(p.tagPath, p.slug), title: p.title, detail: p.snippet }))}
+        pages={related.pages.map(p => ({ href: pagePath(p.tagPath, p.slug), title: p.title, detail: p.snippet, picture: p.bannerImage }))}
+        cover={pageCover}
         heading={seeAlso}
         href={categoryHref(page.tagPath, related.sharedFacet ? { filters: { [related.sharedFacet.key]: related.sharedFacet.value } } : {})}
       />
@@ -613,7 +614,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
   return (
     <article className="stack">
       <RailHeadings headings={headings} />
-      <Banner src={page.bannerImage} title={page.title} tagPath={page.tagPath}>
+      <Banner src={page.bannerImage} title={page.title} href={viewPath}>
         <Breadcrumbs
           path={[...page.tagPath.split('/'), page.slug].filter(Boolean)} leafTitle={page.title}
           actions={<PageActions editHref={isAuthenticated ? `${viewPath}/edit` : undefined} historyHref={`${viewPath}/history`} title={page.title} />}

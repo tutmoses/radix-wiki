@@ -592,7 +592,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     const siblings = (await getSiblingPages(parsed.tagPath)).filter(p => p.slug !== parsed.slug);
     const ranked = rankRelated(page, siblings, parsed.tagPath);
     related = {
-      pages: ranked.pages.map(p => ({ id: p.id, title: p.title, slug: p.slug, tagPath: p.tagPath, snippet: describe(p.snippet, 100) })),
+      pages: ranked.pages.map(p => ({ id: p.id, title: p.title, slug: p.slug, tagPath: p.tagPath, bannerImage: p.bannerImage, snippet: describe(p.snippet, 100) })),
       sharedFacet: ranked.sharedFacet,
     };
   }

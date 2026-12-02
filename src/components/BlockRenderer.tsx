@@ -7,7 +7,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Clock, FileText, Copy, Check, AlertTriangle, Megaphone, CalendarClock, type LucideIcon } from 'lucide-react';
 import { bannerPalette, cn, pagePath, tipAddress } from '@/lib/utils';
-import { CardBanner } from 'wiki-formant/banner';
+import { CardBanner, Covered, type CoverFn } from 'wiki-formant/banner';
 import { AGO, useNow } from '@/lib/now';
 import { formatDay, relativeTime } from 'wiki-formant/freshness';
 import { findTagByPath } from '@/lib/tags';
@@ -54,21 +54,18 @@ import { ociswapPrice, type Price } from '@/lib/radix/price';
 
 // ========== PAGE CARD ==========
 /**
- * A page card's cover, the short form of its social card (`/og`): the page's
- * own image, or the art its page is headed with, and its title over it.
+ * Every card's cover, site-wide: the page's picture where the list has it,
+ * else the art its page is headed with, seeded by its address, so a link that
+ * knows nothing but its href still wears its page's art. Its label goes over
+ * it through `Covered`, the short form of the page's social card (`/og`).
  */
-export function PageThumb({ page, children }: { page: Pick<WikiPage, 'title' | 'tagPath' | 'bannerImage'>; children: ReactNode }) {
-  return (
-    <div className="card-cover">
-      <CardBanner
-        seed={page.title + page.tagPath}
-        style={page.bannerImage ? undefined : bannerPalette(page.tagPath)}
-        picture={page.bannerImage && <Image src={page.bannerImage} alt="" fill className="card-banner-picture" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />}
-      />
-      <div className="card-cover-body">{children}</div>
-    </div>
-  );
-}
+export const pageCover: CoverFn = ({ href, picture }) => (
+  <CardBanner
+    seed={href}
+    style={picture ? undefined : bannerPalette(href.slice(1))}
+    picture={picture && <Image src={picture} alt="" fill className="card-banner-picture" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />}
+  />
+);
 
 const PageCard = memo(function PageCard({ page }: { page: WikiPage }) {
   const now = useNow();
@@ -78,7 +75,7 @@ const PageCard = memo(function PageCard({ page }: { page: WikiPage }) {
   return (
     <Link href={href} className="group">
       <div className="page-card">
-        <PageThumb page={page}><span className="page-card-title">{page.title}</span></PageThumb>
+        <Covered cover={pageCover} href={href} picture={page.bannerImage} label={page.title} />
         <div className="page-card-body">
           {(() => { const snippet = page.snippet ?? describe(openingText(page.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
           <div className="page-card-meta">
@@ -371,7 +368,7 @@ function renderBlockView(block: Block | AtomicBlock): React.ReactNode {
         <ColumnsView columns={block.columns} gap={block.gap} align={block.align} render={renderBlockView} />
       );
     case 'infobox': return <InfoboxBlockView block={block} />;
-    case 'linkGrid': return <LinkGridView groups={block.groups} intro={block.intro} link={Link} />;
+    case 'linkGrid': return <LinkGridView groups={block.groups} intro={block.intro} link={Link} cover={pageCover} />;
     case 'tipJar': return <TipJarBlockView block={block} />;
     case 'references':
       return (
