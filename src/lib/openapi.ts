@@ -246,19 +246,6 @@ export const SPEC = openApiDocument({
       },
     },
   },
-  '/api/leaderboard': {
-    get: {
-      summary: 'Top contributors by points',
-      responses: { '200': { description: 'Paginated contributors with point totals' } },
-    },
-  },
-  '/api/users/{id}/stats': {
-    get: {
-      summary: 'One contributor\'s stats and point breakdown',
-      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-      responses: { '200': { description: 'Stats, points, and breakdown' }, '404': { description: 'Unknown user' } },
-    },
-  },
   '/llms.txt': llmsTxtPath('Index of every page, by category (plain text)'),
   '/api/mcp': mcpPath(TOOLS.map(t => t.name), { note: 'The preferred interface for MCP-speaking agents. Server card: /api/mcp/server-card.' }),
 }, {

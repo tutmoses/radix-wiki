@@ -18,7 +18,7 @@ export function Change({ percent, digits = 1, label, className }: { percent: num
 }
 
 /** One figure under its icon, with what it is; `children` follow the label. */
-export function StatCard({ icon, value, label, children }: { icon: ReactNode; value: ReactNode; label: string; children?: ReactNode }) {
+function StatCard({ icon, value, label, children }: { icon: ReactNode; value: ReactNode; label: string; children?: ReactNode }) {
   return (
     <div className="stat-card">
       {icon}

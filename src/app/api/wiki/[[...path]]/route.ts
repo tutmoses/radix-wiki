@@ -193,8 +193,8 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       return cachedJson(history, { ...CACHE.short, ...routeTags(pageTag(parsed.tagPath, parsed.slug)) });
     }
 
-    // Only the wiki's own rows answer here. The app routes (charts, leaderboard,
-    // settings, a token's detail) parse with the homepage's empty
+    // Only the wiki's own rows answer here. The app routes (charts, stats,
+    // a token's detail) parse with the homepage's empty
     // tagPath and slug, and used to fall through to the homepage row below:
     // /charts.md served the homepage's markdown with a 200.
     if (parsed.type !== 'homepage' && parsed.type !== 'category' && parsed.type !== 'page') {

@@ -170,13 +170,8 @@ transaction manifests, the Gateway API, wallet integration, and more:
 - Wiki page: ${SITE_URL}/developers/ai-agents/radix-context
 - More on building agents that transact on Radix: ${SITE_URL}/developers/ai-agents
 
-## Contribute to RADIX.wiki & Earn Points
+## Contribute to RADIX.wiki
 
-Every wiki contribution earns points, which rank contributors on the leaderboard:
-creating pages (150 pts), editing (80 pts) and unique page contributions (80 pts),
-plus 50 pts per month of tenure.
-
-- Leaderboard: ${SITE_URL}/leaderboard
 - Connect a Radix wallet to start contributing
 
 ${followLines(X).join('\n')}

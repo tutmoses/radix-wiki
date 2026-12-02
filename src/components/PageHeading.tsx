@@ -1,6 +1,6 @@
 // src/components/PageHeading.tsx – a view's title: its icon, its h1 and the line under it.
 //
-// No 'use client', so the server chart views and the client leaderboard draw the same markup.
+// No 'use client', so server and client views draw the same markup.
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';

@@ -26,7 +26,7 @@ const UNVERIFIABLE_EMBED_HOSTS = new Map([
   ['widgets.sociablekit.com', 'widget shell rendering only "Shopify Store" — 200 says nothing about the store ID'],
 ]);
 
-const STATIC_PATHS = ['/', '/leaderboard', '/welcome', '/rewards', '/search', '/maintenance', '/charts', '/charts/validators', '/charts/tokens', '/AGENTS.md'];
+const STATIC_PATHS = ['/', '/welcome', '/rewards', '/search', '/maintenance', '/charts', '/charts/validators', '/charts/tokens', '/AGENTS.md'];
 const CONVENTION_ROUTES: Record<string, string> = { 'sitemap.ts': '/sitemap.xml', 'robots.ts': '/robots.txt', 'manifest.ts': '/manifest.webmanifest' };
 const LINK_ROT_EXEMPT = new Set(['/contents/tech/operations/wiki-maintenance-log']);
 const MAX_STANDARD_BYTES = 500 * 1024;

@@ -128,10 +128,10 @@ export default function HistoryView({ data, tagPath, slug, isHomepage }: { data:
                 const summary = summarize(changes, rev.changeType);
                 const isExpanded = expandedId === rev.id;
                 const author = rev.author && (
-                  <Link href={`/leaderboard#u-${rev.author.id}`} className="row text-text-muted hover:text-accent">
+                  <span className="row text-text-muted">
                     <UserAvatar seed={rev.author.id} avatarUrl={rev.author.avatarUrl} size="sm" />
                     {rev.author.displayName || rev.author.shortAddress}
-                  </Link>
+                  </span>
                 );
                 return (
                   <Fragment key={rev.id}>

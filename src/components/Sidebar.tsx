@@ -2,7 +2,7 @@
 
 'use client';
 
-import { Home, Trophy, BarChart3, Wrench } from 'lucide-react';
+import { Home, BarChart3, Wrench } from 'lucide-react';
 import { useMemo } from 'react';
 // The rail is wiki-formant's `Rail` on Next's router, drawn by
 // `wiki-formant/base.css` in the `wiki-rail__*` classes; globals.css holds only
@@ -23,7 +23,6 @@ export function Sidebar() {
   const nav: RailLink[] = [
     { href: '/', label: 'Home', icon: <Home size={18} /> },
     { href: '/charts', label: 'Charts', icon: <BarChart3 size={18} />, tree: true },
-    { href: '/leaderboard', label: 'Leaderboard', icon: <Trophy size={18} /> },
     // Editorial work queues — reader nav stays free of maintenance machinery.
     ...(isAuthenticated ? [{ href: '/maintenance', label: 'Maintenance', icon: <Wrench size={18} /> }] : []),
   ];

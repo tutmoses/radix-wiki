@@ -29,7 +29,6 @@ import { PageSkeleton } from '@/components/AuthRequired';
 import dynamic from 'next/dynamic';
 
 const IdeasView = dynamic(() => import('./IdeasView'), { loading: () => <PageSkeleton /> });
-const LeaderboardView = dynamic(() => import('@/components/LeaderboardView'), { loading: () => <PageSkeleton /> });
 const SearchView = dynamic(() => import('@/components/SearchView'), { loading: () => <PageSkeleton /> });
 const MaintenanceView = dynamic(() => import('@/components/MaintenanceView'), { loading: () => <PageSkeleton /> });
 const SiteStats = dynamic(() => import('@/components/SiteStats'), { loading: () => <PageSkeleton /> });
@@ -43,7 +42,6 @@ import { CARD, SITE_DESCRIPTION, SITE_NAME, SITE_REFS, SITE_URL, WIKI_LICENSE } 
 import { ogMetadata } from '@/lib/og';
 import { articleType, aboutEntity, articleGraphProps, articleLearningProps } from '@/lib/entity-ld';
 import { getTokenDetail, getTopTokens } from '@/lib/radix/tokens';
-import { getEditorScores, publicScore } from '@/lib/scoring';
 import type { Block } from '@/types/blocks';
 import type { WikiPage } from '@/types';
 import { BLOCK_SHAPE, leafBlocks } from '@/lib/block-utils';
@@ -449,7 +447,6 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     const query = await searchParams;
     return <SiteStats query={query} invite={str(query.invite)} />;
   }
-  if (parsed.type === 'leaderboard') return <LeaderboardView entries={(await getEditorScores()).map(publicScore)} />;
   if (parsed.type === 'charts') return <ChartsOverview />;
   if (parsed.type === 'charts-validators') return <ValidatorsView />;
   if (parsed.type === 'charts-tokens') return <TokensView />;

@@ -357,8 +357,6 @@
      beside the thing it qualifies; fine print, a hint or a quiet text button. */
   .subtext { font-size: var(--text-small); color: var(--color-text-muted); }
   .caption { font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-text-muted); }
-  /* A list row's name: one line, small, medium weight. */
-  .item-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-small); font-weight: var(--font-weight-medium); }
 
   /* ===== SURFACES ===== */
   .surface { border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); }
@@ -617,10 +615,6 @@
   .testimonial figcaption > span { align-items: center; gap: 0.5rem; }
   .testimonial strong { font-weight: var(--font-weight-normal); }
   .testimonial small { border-radius: 9999px; background-color: var(--color-surface-1); padding: 0.125rem 0.5rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
-
-  /* ===== SCORE RING ===== */
-  .score-ring { display: flex; flex-direction: column; align-items: center; gap: 1rem; border-radius: var(--radius-xl); background-color: var(--color-surface-1); padding: 1rem; }
-  .score-ring-dial { position: relative; height: 6rem; width: 6rem; > svg { height: 100%; width: 100%; rotate: -90deg; } }
 
   /* ===== TOOLBAR (editor) ===== */
   .toolbar { position: sticky; top: var(--rail-top); z-index: 40; margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.125rem; border-radius: var(--radius-md); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 0.25rem; }

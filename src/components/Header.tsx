@@ -2,9 +2,8 @@
 
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, LogOut, User, Bell } from 'lucide-react';
+import { Loader2, LogOut, Bell } from 'lucide-react';
 import { AccountSlot, Menu } from 'wiki-formant/react';
 import { useEffect } from 'react';
 import { SESSION_UNREADABLE, useStore, useAuth } from '@/hooks';
@@ -75,14 +74,13 @@ function Notifications() {
   );
 }
 
-/** One menu for the account: who is signed in, their profile, the ways out. */
-function AccountItems({ name, profilePath }: { name: string; profilePath: string | null }) {
+/** One menu for the account: who is signed in, the ways out. */
+function AccountItems({ name }: { name: string }) {
   const logout = useStore(s => s.logout);
   return (
     <>
       <div className="menu__label">{name}</div>
       <hr className="menu__rule" />
-      {profilePath && <Link href={profilePath} className="menu__item"><User size={16} />Profile</Link>}
       <button onClick={() => logout()} className="menu__item menu__item--danger">
         <LogOut size={16} />Disconnect
       </button>
@@ -106,9 +104,6 @@ export function Header() {
   const displayName = user?.displayName || walletData?.persona?.label ||
     (walletData?.accounts?.[0]?.address ? shortenAddress(walletData.accounts[0].address) : null) ||
     (user?.radixAddress ? shortenAddress(user.radixAddress) : 'Connected');
-
-  // The leaderboard lists editors, and editing needs a wallet.
-  const userProfilePath = user?.radixAddress ? `/leaderboard#u-${user.id}` : null;
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -147,7 +142,7 @@ export function Header() {
             </Button>
           }
         >
-          <AccountItems name={displayName} profilePath={userProfilePath} />
+          <AccountItems name={displayName} />
         </AccountSlot>
       </div>
     </>

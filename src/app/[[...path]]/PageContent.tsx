@@ -50,7 +50,6 @@ const HistoryView = dynamic(() => import('@/components/HistoryView'), {
 
 export { HistoryView };
 
-const UserStats = dynamic(() => import('@/components/UserStats').then(m => m.UserStats));
 
 const BlockEditor = dynamic(() => import('@/components/BlockEditor').then(m => m.BlockEditor), { ssr: false, loading: () => <div className="h-64 skeleton" /> });
 const InfoboxEditor = dynamic(() => import('@/components/BlockEditor').then(m => m.InfoboxEditor), { ssr: false, loading: () => <div className="h-32 skeleton" /> });
@@ -534,11 +533,6 @@ function CardLayout({ page, blocks, series, nowMs, children }: { page: WikiPage;
 
 function PageViewContent({ page, related, series, news, sections, listing, nowMs }: { page: WikiPage; related: RelatedPages; series: PageRef | null; news: NewsItem[]; sections?: ReactNode; listing?: ReactNode; nowMs: number }) {
   const { isAuthenticated } = useAuth();
-  // Contributor stats belong to the page's *subject* — the explicit
-  // metadata.subjectUserId pointer set on profile pages (community bios,
-  // project accounts) — never inferred from authorship, since curated bios
-  // are usually written by someone else.
-  const subjectUserId = page.metadata?.subjectUserId;
   const blocks = (page.content as unknown as Block[]) || [];
   const infobox = findInfobox(blocks);
   const showInfobox = infoboxHasContent(infobox, page.metadata, page.tagPath);
@@ -569,7 +563,6 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
         heading={seeAlso}
         href={categoryHref(page.tagPath, related.sharedFacet ? { filters: { [related.sharedFacet.key]: related.sharedFacet.value } } : {})}
       />
-      {subjectUserId && <UserStats userId={subjectUserId} />}
       <PageMeta page={page} />
     </>
   );

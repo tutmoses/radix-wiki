@@ -62,8 +62,7 @@ export const site = defineSite({
       url: `${SITE_URL}/api/wiki`,
     },
   },
-  // What nothing else on the page links to: Home, Contents, Charts and
-  // Leaderboard are the rail's.
+  // What nothing else on the page links to: Home, Contents and Charts are the rail's.
   footer: {
     links: [
       { href: '/about', label: 'About' },
