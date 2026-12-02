@@ -8,7 +8,7 @@ import { describe } from 'wiki-formant/metadata';
 import { hashStr, seededRandom } from 'wiki-formant/seeded';
 import { SITE_URL } from '@/lib/site';
 import { ROOT_ADDRESS } from '@/lib/static-pages';
-import type { ConflictReason } from 'wiki-formant/store';
+import { conflictOf, type ReloadReason } from 'wiki-formant/save';
 import { SIGN_IN_UNAVAILABLE } from 'wiki-formant/http';
 
 export function cn(...inputs: ClassValue[]): string {
@@ -95,7 +95,7 @@ export async function readSignIn<T>(request: Promise<Response>): Promise<SignInA
  */
 export type WriteRefusal = { message: string } & (
   | { kind: 'signed-out' }
-  | { kind: 'reload'; reason: Extract<ConflictReason, 'stale' | 'deleted'> }
+  | { kind: 'reload'; reason: ReloadReason }
   | { kind: 'taken' }
   | { kind: 'forbidden'; required: number | null }
   | { kind: 'invalid' }
@@ -106,12 +106,13 @@ export type WriteRefusal = { message: string } & (
 
 /** `res` null is a request that never reached the wiki; `body` is its JSON, or null. */
 export function refusalOf(res: Response | null, body: unknown): WriteRefusal {
-  const b = (body ?? {}) as { error?: unknown; conflict?: unknown; required?: unknown; retryAfterSec?: unknown };
+  const b = (body ?? {}) as { error?: unknown; required?: unknown; retryAfterSec?: unknown };
   const said = typeof b.error === 'string' && b.error ? b.error : null;
   const status = res?.status ?? 0;
+  const conflict = conflictOf(status, body as { conflict?: unknown } | null);
   if (status === 401) return { kind: 'signed-out', message: said && said !== 'Unauthorized' ? said : 'Your session has ended.' };
-  if (status === 409 && (b.conflict === 'stale' || b.conflict === 'deleted')) return { kind: 'reload', reason: b.conflict, message: said ?? 'The page changed since it was read.' };
-  if (status === 409 && b.conflict === 'taken') return { kind: 'taken', message: said ?? 'Another page already has that slug.' };
+  if (conflict === 'stale' || conflict === 'deleted') return { kind: 'reload', reason: conflict, message: said ?? 'The page changed since it was read.' };
+  if (conflict === 'taken') return { kind: 'taken', message: said ?? 'Another page already has that slug.' };
   if (status === 403) return { kind: 'forbidden', required: typeof b.required === 'number' ? b.required : null, message: said ?? 'This account may not make that change.' };
   if (status === 404) return { kind: 'not-found', message: said ?? 'There is no page at that path.' };
   if (status === 429) {
