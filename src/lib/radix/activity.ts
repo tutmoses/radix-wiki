@@ -5,8 +5,8 @@
 // transactions. So the stream is read once, a UTC day at a time, and each day is kept as
 // one `ledger_days` row. Raw transactions are never stored.
 //
-// The daily cron (/api/cron/ledger-days) and the backfill (scripts/ledger-days.ts) both
-// call `syncLedgerDays`, so there is one parser.
+// The daily cron (/api/cron/ledger-days) calls `syncLedgerDays`, which resumes from
+// the last stored day.
 
 import { unstable_cache } from 'next/cache';
 import { prisma } from '@/lib/prisma/client';
