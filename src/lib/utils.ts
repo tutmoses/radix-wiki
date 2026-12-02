@@ -9,6 +9,7 @@ import { hashStr, seededRandom } from 'wiki-formant/seeded';
 import { SITE_URL } from '@/lib/site';
 import { ROOT_ADDRESS } from '@/lib/static-pages';
 import type { ConflictReason } from 'wiki-formant/store';
+import { SIGN_IN_UNAVAILABLE } from 'wiki-formant/http';
 
 export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
@@ -53,6 +54,30 @@ export function pageUrl(tagPath: string, slug: string): string {
 /** A JSON body sent from the browser to one of the wiki's own routes. */
 export const sendJson = (url: string, method: 'POST' | 'PUT' | 'PATCH', body: unknown) =>
   fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+/**
+ * What a sign-in step answered: its data, a refusal of the proof or passkey (a
+ * fresh challenge, signed again, is the next move), or an outage, where nothing
+ * was judged and the same attempt later is the next move. A request that never
+ * reached the wiki, a 5xx and a 429 are outages, never refusals.
+ */
+export type SignInAnswer<T> =
+  | { kind: 'ok'; data: T }
+  | { kind: 'refused'; reason: string }
+  | { kind: 'unavailable'; reason: string };
+
+export async function readSignIn<T>(request: Promise<Response>): Promise<SignInAnswer<T>> {
+  const res = await request.catch(() => null);
+  if (!res) return { kind: 'unavailable', reason: 'The request did not reach the wiki. Try again in a moment.' };
+  const body = await res.json().catch(() => null) as { error?: unknown } | null;
+  if (res.ok && body) return { kind: 'ok', data: body as T };
+  const said = typeof body?.error === 'string' ? body.error : null;
+  if (res.ok || res.status >= 500 || res.status === 429) {
+    // A 500 names only its handler ("Auth error"), which reads as a verdict; a 503 or 429 says why.
+    return { kind: 'unavailable', reason: (res.status === 503 || res.status === 429) && said ? said : SIGN_IN_UNAVAILABLE };
+  }
+  return { kind: 'refused', reason: said ?? 'Sign-in was refused.' };
+}
 
 /**
  * A refused save that only a reload fixes: the store's 409 for a page that moved

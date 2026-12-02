@@ -7,8 +7,8 @@ import { toast } from 'wiki-formant/react';
 import { loadRadixWallet, type RadixToolkit } from 'wiki-formant/rola-client';
 import { useStore } from '@/hooks';
 import { RADIX_CONFIG } from '@/lib/radix/config';
-import { sendJson } from '@/lib/utils';
-import type { RadixWalletData, SignedChallenge } from '@/types';
+import { readSignIn, sendJson } from '@/lib/utils';
+import type { AuthSession, RadixWalletData, SignedChallenge } from '@/types';
 
 // The wallet's state arrives twice — once through dataRequestControl, once on
 // walletData$ — and carries proofs and persona data the app never stores. This
@@ -36,19 +36,19 @@ export function RadixProvider({ children }: { children: React.ReactNode }) {
     walletData: RadixWalletData,
     proof: SignedChallenge,
   ) => {
-    const response = await sendJson('/api/auth', 'POST', {
+    const answer = await readSignIn<AuthSession>(sendJson('/api/auth', 'POST', {
       accounts: walletData.accounts,
       persona: walletData.persona,
       signedChallenge: proof,
-    });
-
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      throw new Error(body.error || 'Authentication failed');
+    }));
+    // Thrown to `onError`, which says it: a refused proof and an outage are told apart.
+    switch (answer.kind) {
+      // The reader stays on the page they connected from.
+      case 'ok': setSession(answer.data); return;
+      case 'refused': throw new Error(`The wallet's proof was refused (${answer.reason}). Connect again to sign a fresh challenge.`);
+      case 'unavailable': throw new Error(answer.reason);
+      default: answer satisfies never;
     }
-
-    // The reader stays on the page they connected from.
-    setSession(await response.json());
   }, [setSession]);
 
   // Check existing session on mount (fast, no heavy imports). The route answers
@@ -87,7 +87,7 @@ export function RadixProvider({ children }: { children: React.ReactNode }) {
           onProof: (proof, response) => createSession(toWalletData(response), proof),
           onError: (error) => {
             console.error('[ROLA] Auth failed:', error);
-            toast.error('Sign-in failed — the wallet proof could not be verified. Please try connecting again.');
+            toast.error(error instanceof Error ? error.message : 'Sign-in did not finish. Connect again to try once more.');
           },
         });
 

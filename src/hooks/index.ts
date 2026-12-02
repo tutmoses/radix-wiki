@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { create } from 'zustand';
 import { toast } from 'wiki-formant/react';
 import { parsePath } from '@/lib/path';
-import { pagePath, sendJson } from '@/lib/utils';
+import { pagePath, readSignIn, sendJson } from '@/lib/utils';
 import type { AuthSession, RadixWalletData, WikiNotification } from '@/types';
 
 // ========== FETCH HOOK ==========
@@ -227,11 +227,15 @@ export const useStore = create<AppStore>()((set, get) => ({
     if (wallet.kind === 'ready') sendConnect(wallet, timeout);
   },
   passkey: async (ceremony, name) => {
+    // A refusal and an outage both stop the ceremony, each in its own words.
     const ask = async (body: unknown) => {
-      const res = await sendJson(`/api/auth/passkey/${ceremony}`, 'POST', body);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'The wiki did not answer. Try again.');
-      return data;
+      const answer = await readSignIn<any>(sendJson(`/api/auth/passkey/${ceremony}`, 'POST', body));
+      switch (answer.kind) {
+        case 'ok': return answer.data;
+        case 'refused':
+        case 'unavailable': throw new Error(answer.reason);
+        default: return answer satisfies never;
+      }
     };
     try {
       // Loaded on the first use: most readers never sign in.

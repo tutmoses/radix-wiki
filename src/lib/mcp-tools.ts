@@ -20,11 +20,12 @@ import serverManifest from '../../server.json';
 import { feedbackTool, McpToolError, type McpTool, type ToolAnnotations, type ToolSchema } from 'wiki-formant/mcp';
 import { wikiReadTools } from 'wiki-formant/wiki-tools';
 import { rolaLoginTools } from 'wiki-formant/rola';
+import { HttpError, SIGN_IN_UNAVAILABLE } from 'wiki-formant/http';
 import { SITE_URL } from '@/lib/site';
 import { WIKI_READ, toWikiPage, authorsOf } from '@/lib/wiki';
 import { corpusSections } from '@/lib/llms';
 import { TAG_TREE, SHARED_PATHS, getMetadataKeys, xrdGates } from '@/lib/tags';
-import { categoryLabel } from '@/lib/utils';
+import { categoryLabel, readSignIn } from '@/lib/utils';
 import { BLOCK_SCHEMA } from '@/lib/block-utils';
 import { REQUEST_BODY_MAX, UPLOAD } from '@/lib/api';
 import { trackFeedback, trackSearch } from '@/lib/track';
@@ -144,19 +145,30 @@ export const TOOLS: McpToolSpec[] = [
       sign: { address: 'your virtual account address derived from the public key — the key must be an on-ledger owner_keys entry' },
       address: 'Your account address (virtual account of the signing key; its public key must be an on-ledger owner_keys entry)',
     },
+    // A refused proof is the agent's to re-sign; an outage is thrown as the 503
+    // it is, which `rolaLoginTools` answers as retryable, never as a bad key.
     login: async signed => {
-      const res = await fetch(`${SITE_URL}/api/auth`, {
+      const answer = await readSignIn<{ token?: string; expiresAt?: string; radixAddress?: string }>(fetch(`${SITE_URL}/api/auth`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ accounts: [{ address: signed.address }], signedChallenge: signed }),
-      });
-      const data = await res.json().catch(() => null) as { token?: string; expiresAt?: string; radixAddress?: string; error?: string } | null;
-      if (!res.ok || !data?.token || !data.expiresAt) {
-        throw new McpToolError(data?.error || `Login failed (${res.status})`, {
-          hint: `Challenges are single-use and expire after ${CHALLENGE_TTL_SEC / 60} minutes — call get_challenge again. The signing recipe is in its response; the public key must be an on-ledger owner_keys entry for the account.`,
-        });
+      }));
+      switch (answer.kind) {
+        case 'ok': {
+          const { token, expiresAt, radixAddress } = answer.data;
+          if (!token || !expiresAt) throw new HttpError(503, SIGN_IN_UNAVAILABLE);
+          return { token, expiresAt, radixAddress };
+        }
+        case 'refused':
+          throw new McpToolError(answer.reason, {
+            state: 'refused',
+            hint: `Challenges are single-use and expire after ${CHALLENGE_TTL_SEC / 60} minutes: call get_challenge again and sign the new one. The signing recipe is in its response; the public key must be an on-ledger owner_keys entry for the account.`,
+          });
+        case 'unavailable':
+          throw new HttpError(503, answer.reason);
+        default:
+          return answer satisfies never;
       }
-      return { token: data.token, expiresAt: data.expiresAt, radixAddress: data.radixAddress };
     },
   }),
   {

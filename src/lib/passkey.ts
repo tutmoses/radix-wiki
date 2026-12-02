@@ -16,6 +16,7 @@ import {
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { CHALLENGE_TTL_SEC, type AuthSession } from '@/lib/auth';
+import { HttpError, SIGN_IN_UNAVAILABLE } from 'wiki-formant/http';
 import { prisma } from '@/lib/prisma/client';
 import { SITE_NAME, SITE_URL } from '@/lib/site';
 import { shortenAddress } from '@/lib/utils';
@@ -57,6 +58,19 @@ async function issueChallenge(ceremony: Ceremony, challenge: string): Promise<vo
 const spendChallenge = (ceremony: Ceremony) => async (challenge: string): Promise<boolean> =>
   (await prisma.challenge.deleteMany({ where: { challenge: stored(ceremony, challenge), expiresAt: { gt: new Date() } } })).count === 1;
 
+/**
+ * A verification: the library's answer, or null for a response that does not
+ * verify. The library swallows whatever spending the challenge throws, so a
+ * store that does not answer is noted here and thrown as the 503 it is: an
+ * outage is never a refused passkey.
+ */
+async function verified<R>(ceremony: Ceremony, verify: (expectedChallenge: (challenge: string) => Promise<boolean>) => Promise<R>): Promise<R | null> {
+  let storeDown = false;
+  const result = await verify(challenge => spendChallenge(ceremony)(challenge).catch(err => { storeDown = true; throw err; })).catch(() => null);
+  if (storeDown) throw new HttpError(503, SIGN_IN_UNAVAILABLE, { retryAfterSec: 30 });
+  return result;
+}
+
 /** What the browser needs to make a passkey: for the signed-in account, or for a new one called `name`. */
 export async function registrationOptions(request: Request, session: AuthSession | null, name: string | null) {
   const label = session ? session.displayName || shortenAddress(session.radixAddress) || SITE_NAME : name!;
@@ -78,17 +92,18 @@ export async function registrationOptions(request: Request, session: AuthSession
 
 /**
  * Saves the passkey the browser made, on the signed-in account or on a new one
- * called `name`, and answers the account. Null when the response does not verify.
+ * called `name`, and answers the account. Null when the response does not verify;
+ * a challenge store that does not answer is a 503.
  */
 export async function register(request: Request, session: AuthSession | null, name: string | null, response: RegistrationResponseJSON) {
   const { rpID, origin } = relyingParty(request);
-  const result = await verifyRegistrationResponse({
+  const result = await verified('register', expectedChallenge => verifyRegistrationResponse({
     response,
-    expectedChallenge: spendChallenge('register'),
+    expectedChallenge,
     expectedOrigin: origin,
     expectedRPID: rpID,
     requireUserVerification: true,
-  }).catch(() => null);
+  }));
   if (!result?.verified) return null;
 
   const { credential } = result.registrationInfo;
@@ -111,14 +126,14 @@ export async function loginOptions(request: Request) {
   return options;
 }
 
-/** The account whose passkey answered, or null when it is not one the wiki holds or does not verify. */
+/** The account whose passkey answered, or null when it is not one the wiki holds or does not verify; a store that does not answer is a 503. */
 export async function login(request: Request, response: AuthenticationResponseJSON) {
   const passkey = typeof response?.id === 'string' ? await prisma.userPasskey.findUnique({ where: { id: response.id }, include: { user: true } }) : null;
   if (!passkey) return null;
   const { rpID, origin } = relyingParty(request);
-  const result = await verifyAuthenticationResponse({
+  const result = await verified('login', expectedChallenge => verifyAuthenticationResponse({
     response,
-    expectedChallenge: spendChallenge('login'),
+    expectedChallenge,
     expectedOrigin: origin,
     expectedRPID: rpID,
     credential: {
@@ -128,7 +143,7 @@ export async function login(request: Request, response: AuthenticationResponseJS
       transports: passkey.transports as Transports,
     },
     requireUserVerification: true,
-  }).catch(() => null);
+  }));
   if (!result?.verified) return null;
   await prisma.userPasskey.update({ where: { id: passkey.id }, data: { counter: result.authenticationInfo.newCounter } });
   return passkey.user;
