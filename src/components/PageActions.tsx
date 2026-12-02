@@ -65,7 +65,7 @@ function PageTools({ mdxPath, tagPath, slug, isPage, sectionPath, title, ledgerC
 
   return (
     <>
-      {isAuthenticated && target && (telegram.status === 'ready' && !telegram.connected ? (
+      {isAuthenticated && target && (telegram.status === 'ready' && telegram.state === 'not-connected' ? (
         // Telegram is connected on /settings, which then offers this page or section.
         <Link href={`/settings?watch=${encodeURIComponent(pagePath(target.tagPath, target.slug).slice(1))}`} className="menu__item">
           <Eye size={16} />Watch this {target.noun}

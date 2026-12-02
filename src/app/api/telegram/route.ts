@@ -7,29 +7,39 @@ import { json, errors, handleRoute } from 'wiki-formant/http';
 import { clientKey } from 'wiki-formant/rate-limit';
 import { IP_LIMITS, overBudget, requireAuth } from '@/lib/api';
 import { subscriptionEvents, VALID_EVENTS, type WebhookEvent } from '@/lib/webhooks';
+import { moveTelegram, readTelegram } from '@/lib/telegram';
 
 const BOT_USERNAME = process.env.TELEGRAM_SUB_BOT_USERNAME;
 
-// GET: return connection status + all subscriptions, each with `active` (false once /stop paused it)
+// GET: the chat's state (not-connected, connected, or paused by /stop) and its subscriptions.
 export async function GET(request: NextRequest) {
   return handleRoute(async () => {
     const auth = await requireAuth(request);
     if ('error' in auth) return auth.error;
 
-    const links = await prisma.telegramLink.findMany({
-      where: { userId: auth.session.userId },
-      orderBy: { createdAt: 'desc' },
+    const [state, links] = await Promise.all([
+      readTelegram(auth.session.userId),
+      prisma.telegramLink.findMany({
+        // Until the contract (`prisma/pending/`): not the connection marker.
+        where: { userId: auth.session.userId, tagPath: { not: '' } },
+        select: { id: true, tagPath: true, pageSlug: true, events: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const chatId = state.status === 'not-connected' ? null : state.chatId;
+    // `connected`, `chatId` and each subscription's `active` are what this answered before `state`.
+    return json({
+      state: state.status,
+      connected: state.status !== 'not-connected',
+      chatId,
+      subscriptions: links.map((l) => ({ ...l, chatId, active: state.status === 'connected' })),
     });
-
-    const connected = links.length > 0;
-    const chatId = links[0]?.chatId ?? null;
-
-    return json({ connected, chatId, subscriptions: links });
   }, 'Failed to get Telegram subscriptions');
 }
 
 // POST: an empty body asks for a connect link; a body naming `tagPath` adds a
-// subscription, which needs the chat a connect link binds.
+// subscription, which needs the chat a connect link binds, and resumes a paused one.
 export async function POST(request: NextRequest) {
   return handleRoute(async () => {
     const auth = await requireAuth(request);
@@ -44,36 +54,21 @@ export async function POST(request: NextRequest) {
       pageSlug?: string;
       events?: string[];
     };
+    const userId = auth.session.userId;
+    const state = await readTelegram(userId);
 
-    // Check if already connected (has any TelegramLink)
-    const existing = await prisma.telegramLink.findFirst({
-      where: { userId: auth.session.userId },
-      select: { chatId: true },
-    });
+    if (state.status === 'not-connected') {
+      // A subscription before a chat exists is refused, not answered with a connect
+      // link: the caller asked to watch something and must not read a 201 as done.
+      if (tagPath) return notConnected();
 
-    // A subscription before a chat exists is refused, not answered with a connect
-    // link: the caller asked to watch something and must not read a 201 as done.
-    if (!existing && tagPath) {
-      return json({ error: 'Telegram is not connected. POST an empty body for a connect link, then press Start in Telegram.', conflict: 'not-connected' }, 409);
-    }
-
-    // Not connected yet — generate deep link
-    if (!existing) {
-      const random = randomBytes(8).toString('hex');
-      const token = `tg_${auth.session.userId}_${random}`;
-
+      const token = `tg_${userId}_${randomBytes(8).toString('hex')}`;
       await prisma.challenge.create({
-        data: {
-          challenge: token,
-          expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-        },
+        data: { challenge: token, expiresAt: new Date(Date.now() + 10 * 60 * 1000) },
       });
-
-      const deepLink = `https://t.me/${BOT_USERNAME}?start=${token}`;
-      return json({ deepLink, token }, 201);
+      return json({ deepLink: `https://t.me/${BOT_USERNAME}?start=${token}`, token }, 201);
     }
 
-    // Already connected — add a new subscription
     if (!tagPath) return errors.badRequest('tagPath is required for subscriptions');
 
     if (events) {
@@ -81,47 +76,41 @@ export async function POST(request: NextRequest) {
       if (invalid.length > 0) return errors.badRequest(`Invalid events: ${invalid.join(', ')}`);
     }
 
-    // The bot's /stop pauses every row of the chat and promises that subscribing
-    // from any page resumes them, so a subscription resumes them all.
-    await prisma.telegramLink.updateMany({ where: { userId: auth.session.userId, active: false }, data: { active: true } });
+    const to = await moveTelegram(userId, state, { move: 'subscribe' });
+    if (!to || to.status === 'not-connected') return notConnected();
+
+    const slug = pageSlug || '';
+    // A subscription sent again without events takes the default again, which
+    // repairs a section row stored before sections included new pages.
+    const subEvents = events ?? subscriptionEvents(pageSlug);
     const sub = await prisma.telegramLink.upsert({
-      where: {
-        userId_tagPath_pageSlug: {
-          userId: auth.session.userId,
-          tagPath,
-          pageSlug: pageSlug || '',
-        },
-      },
-      create: {
-        userId: auth.session.userId,
-        chatId: existing.chatId,
-        tagPath,
-        pageSlug: pageSlug || '',
-        events: events ?? subscriptionEvents(pageSlug),
-        active: true,
-      },
-      // A subscription sent again without events takes the default again, which
-      // repairs a section row stored before sections included new pages.
-      update: {
-        events: events ?? subscriptionEvents(pageSlug),
-        active: true,
-      },
+      where: { userId_tagPath_pageSlug: { userId, tagPath, pageSlug: slug } },
+      // Until the contract (`prisma/pending/`): `chatId` and `active`.
+      create: { userId, tagPath, pageSlug: slug, events: subEvents, chatId: to.chatId, active: true },
+      update: { events: subEvents },
     });
 
     return json(sub, 201);
   }, 'Failed to manage Telegram subscription');
 }
 
-// DELETE: disconnect entirely (remove all) or remove one subscription
+const notConnected = () =>
+  json({ error: 'Telegram is not connected. POST an empty body for a connect link, then press Start in Telegram.', conflict: 'not-connected' }, 409);
+
+// DELETE: `?id=` removes one subscription; without it, disconnects the chat and removes them all.
 export async function DELETE(request: NextRequest) {
   return handleRoute(async () => {
     const auth = await requireAuth(request);
     if ('error' in auth) return auth.error;
+    const userId = auth.session.userId;
 
-    const { searchParams } = new URL(request.url);
-    const subId = searchParams.get('id');
-
-    await prisma.telegramLink.deleteMany({ where: { userId: auth.session.userId, ...(subId ? { id: subId } : {}) } });
+    const subId = new URL(request.url).searchParams.get('id');
+    if (subId) {
+      // Until the contract (`prisma/pending/`): never the connection marker.
+      await prisma.telegramLink.deleteMany({ where: { userId, id: subId, tagPath: { not: '' } } });
+    } else {
+      await moveTelegram(userId, await readTelegram(userId), { move: 'disconnect' });
+    }
 
     return json({ success: true });
   }, 'Failed to delete Telegram subscription');

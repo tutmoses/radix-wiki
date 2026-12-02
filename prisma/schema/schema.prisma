@@ -23,6 +23,7 @@ model User {
   chatFlags       ChatFlag[]
   webhooks        Webhook[]
   telegramLinks   TelegramLink[]
+  telegramChat    TelegramChat?
   notifications       Notification[] @relation("notifications")
   actedNotifications  Notification[] @relation("actedNotifications")
 
@@ -102,14 +103,43 @@ model Webhook {
   @@map("webhooks")
 }
 
+/// Where a user's Telegram chat stands. No `TelegramChat` row is not connected;
+/// `src/lib/telegram.ts`'s `nextTelegram` is the one rule that moves it.
+enum TelegramChatState {
+  /// Subscriptions are delivered to the chat.
+  connected
+  /// Paused from the chat with /stop; a subscription from the wiki resumes it.
+  paused
+
+  @@map("telegram_chat_state")
+}
+
+/// The chat a user connected by pressing Start on a connect link: one per user.
+model TelegramChat {
+  userId    String            @id @map("user_id")
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chatId    String            @map("chat_id")
+  state     TelegramChatState @default(connected)
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+
+  @@index([chatId])
+  @@map("telegram_chats")
+}
+
+/// A page or section a user's chat is subscribed to. A section subscription has an empty `pageSlug`.
 model TelegramLink {
   id        String   @id @default(cuid())
   userId    String   @map("user_id")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  chatId    String   @map("chat_id")
   events    String[] @default(["page.created", "page.updated"])
+  /// Until the contract (`prisma/pending/`) a row with an empty `tagPath` is the
+  /// marker the deployment before `TelegramChat` read a connection from, and
+  /// `chatId` and `active` hold the chat and its pause; `src/lib/telegram.ts`
+  /// keeps all three in step.
   tagPath   String   @default("") @map("tag_path")
   pageSlug  String   @default("") @map("page_slug")
+  chatId    String?  @map("chat_id")
   active    Boolean  @default(true)
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

@@ -11,6 +11,7 @@ import { tagLabel } from '@/lib/tags';
 import { parsePath } from '@/lib/path';
 import { toast, useCopy } from 'wiki-formant/react';
 import type { WebhookEvent } from '@/lib/webhooks';
+import type { TelegramStatus } from '@/lib/telegram';
 
 interface Webhook {
   id: string;
@@ -23,16 +24,14 @@ interface Webhook {
 
 interface TelegramSub {
   id: string;
-  chatId: string;
   events: WebhookEvent[];
   tagPath: string;
   pageSlug: string;
-  active: boolean;
 }
 
+/** What `/api/telegram` answers: where the chat stands (`src/lib/telegram.ts`) and its subscriptions. */
 interface TelegramState {
-  connected: boolean;
-  chatId: string | null;
+  state: TelegramStatus;
   subscriptions: TelegramSub[];
 }
 
@@ -137,7 +136,8 @@ export function useTelegram(enabled = true) {
       setLink({ status: 'pending', deepLink: data.deepLink });
       const started = Date.now();
       pollRef.current = setInterval(async () => {
-        const connected = (await refresh().catch(() => null))?.connected ?? false;
+        const state = (await refresh().catch(() => null))?.state;
+        const connected = !!state && state !== 'not-connected';
         if (attempt !== attemptRef.current) return;
         const expired = Date.now() - started > LINK_TTL;
         if (!connected && !expired) return;
@@ -175,13 +175,13 @@ export function useTelegram(enabled = true) {
     if (ok) {
       // A read that set out before the disconnect cannot land after it.
       landedRef.current = readRef.current;
-      setTelegram({ status: 'ready', connected: false, chatId: null, subscriptions: [] });
+      setTelegram({ status: 'ready', state: 'not-connected', subscriptions: [] });
     }
     return ok;
   };
 
-  // The bot's /stop pauses every row at once, and a subscribe resumes them all.
-  const paused = telegram.status === 'ready' && telegram.subscriptions.some(s => !s.active);
+  // The bot's /stop pauses the chat, and a subscribe resumes it.
+  const paused = telegram.status === 'ready' && telegram.state === 'paused';
 
   return { telegram, paused, link, connect, subscribe, unsubscribe, disconnect };
 }
@@ -223,8 +223,8 @@ function TelegramSection({ watch }: { watch?: string }) {
   if (state.status === 'loading') return null;
   if (state.status === 'failed') return <p className="subtext px-3 py-2">Telegram settings could not be loaded. Reload to try again.</p>;
 
-  // Scoped subscriptions, paused or not (excludes the connection-only record with no scope)
-  const subs = state.subscriptions.filter(s => s.tagPath !== '');
+  const subs = state.subscriptions;
+  const connected = state.state !== 'not-connected';
 
   // Check if current context is already subscribed
   const isCurrentSubscribed = context && subs.some(s =>
@@ -235,7 +235,7 @@ function TelegramSection({ watch }: { watch?: string }) {
     <div className="telegram-section">
       <div className="spread px-3 py-2">
         <span className="text-small font-medium">Telegram</span>
-        {state.connected && (
+        {connected && (
           <button onClick={handleDisconnect} disabled={busy.kind !== 'idle'} className="caption hover:text-error cursor-pointer">
             {busy.kind === 'disconnecting' ? 'Disconnecting...' : 'Disconnect'}
           </button>
@@ -252,7 +252,7 @@ function TelegramSection({ watch }: { watch?: string }) {
             <Loader2 size={12} className="animate-spin" />Waiting for connection...
           </div>
         </div>
-      ) : state.connected ? (
+      ) : connected ? (
         <div className="telegram-subs">
           {/* Subscribe to current context */}
           {paused && (

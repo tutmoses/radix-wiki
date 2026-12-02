@@ -161,30 +161,35 @@ function formatMessage({ event, page, revision, actor }: Notification): string {
   ].filter((line) => line !== null).join('\n');
 }
 
-/** A connection-only record (empty tagPath) matches nothing; a page subscription
- *  matches that page alone; a section subscription matches the tag path below it. */
+/** A page subscription matches that page alone; a section subscription matches the tag path below it. */
 function matchesSubscription(
   sub: { tagPath: string; pageSlug: string },
   page: { tagPath: string; slug: string },
 ): boolean {
-  if (!sub.tagPath) return false;
   if (sub.pageSlug) return sub.tagPath === page.tagPath && sub.pageSlug === page.slug;
   return isWithin(page.tagPath, sub.tagPath);
 }
 
+/** Subscriptions whose chat is connected (`src/lib/telegram.ts`); a paused chat gets nothing. */
 async function deliverTelegram(notification: Notification): Promise<void> {
   const links = await prisma.telegramLink.findMany({
-    where: { active: true, events: { has: notification.event } },
+    where: {
+      events: { has: notification.event },
+      user: { telegramChat: { is: { state: 'connected' } } },
+      // Until the contract (`prisma/pending/`): not the connection marker.
+      tagPath: { not: '' },
+    },
+    select: { tagPath: true, pageSlug: true, user: { select: { telegramChat: { select: { chatId: true } } } } },
   });
 
-  const matching = links.filter((l) => matchesSubscription(l, notification.page));
-  if (matching.length === 0) return;
+  const chatIds = links
+    .filter((l) => matchesSubscription(l, notification.page))
+    .flatMap((l) => l.user.telegramChat?.chatId ?? []);
+  if (chatIds.length === 0) return;
 
   const text = formatMessage(notification);
-  // Deduplicate by chatId — a user may have multiple matching subs (page + section)
-  await Promise.allSettled(
-    [...new Set(matching.map((l) => l.chatId))].map((chatId) => sendMessage(chatId, text)),
-  );
+  // Deduplicate by chat — a user may have multiple matching subs (page + section)
+  await Promise.allSettled([...new Set(chatIds)].map((chatId) => sendMessage(chatId, text)));
 }
 
 // ---- announcements ----

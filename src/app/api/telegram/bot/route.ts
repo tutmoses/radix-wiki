@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/prisma/client';
 import { json } from 'wiki-formant/http';
 import { sendMessage, telegramWebhookSecret } from '@/lib/webhooks';
+import { moveTelegram, readTelegram } from '@/lib/telegram';
 import { secretMatches } from '@/lib/api';
 import { SITE_URL } from '@/lib/site';
 
@@ -47,21 +48,8 @@ export async function POST(request: Request) {
         return json({ ok: true });
       }
 
-      // Check if user already has any TelegramLink — update chatId on all if so
-      const existingLinks = await prisma.telegramLink.findMany({ where: { userId } });
-
-      if (existingLinks.length > 0) {
-        // Update chatId on all existing subscriptions
-        await prisma.telegramLink.updateMany({
-          where: { userId },
-          data: { chatId, active: true },
-        });
-      } else {
-        // First connection: create a connection-only record (no scope = no notifications yet)
-        await prisma.telegramLink.create({
-          data: { userId, chatId, events: [], tagPath: '', pageSlug: '' },
-        });
-      }
+      // Start connects the account to this chat, replacing any other and resuming a pause.
+      await moveTelegram(userId, await readTelegram(userId), { move: 'start', chatId });
 
       await prisma.challenge.delete({ where: { id: challenge.id } }).catch(() => {});
 
@@ -76,17 +64,17 @@ export async function POST(request: Request) {
       return json({ ok: true });
     }
 
-    // Handle /stop
+    // Handle /stop: pauses every account connected to this chat.
     if (text === '/stop') {
-      const updated = await prisma.telegramLink.updateMany({
-        where: { chatId },
-        data: { active: false },
-      });
-      if (updated.count > 0) {
-        await sendMessage(chatId, '🔕 All notifications paused. Re-subscribe from any wiki page to resume.');
-      } else {
-        await sendMessage(chatId, 'No active subscriptions found.');
+      const chats = await prisma.telegramChat.findMany({ where: { chatId }, select: { userId: true, state: true } });
+      if (chats.length === 0) {
+        await sendMessage(chatId, `This chat is not connected to RADIX Wiki. Connect it at ${SITE_URL}/settings.`);
+        return json({ ok: true });
       }
+      await Promise.all(chats.map(({ userId, state }) => moveTelegram(userId, { status: state, chatId }, { move: 'stop' })));
+      await sendMessage(chatId, chats.some(c => c.state === 'connected')
+        ? '🔕 All notifications paused. Re-subscribe from any wiki page to resume.'
+        : 'Notifications are already paused. Re-subscribe from any wiki page to resume.');
       return json({ ok: true });
     }
 
