@@ -2,12 +2,12 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useState, useMemo, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
-import { ArrowLeft, ArrowRight, Save, Plus, Upload, X, Image as ImageIcon, ArrowDownAZ, RefreshCw, Rss, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Plus, ArrowDownAZ, RefreshCw, Rss, SlidersHorizontal } from 'lucide-react';
 import { BlockRenderer, findInfobox, infoboxHasContent, InfoboxSidebar, pageCover } from '@/components/BlockRenderer';
 import { UserAvatar } from '@/components/UserAvatar';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
@@ -19,24 +19,22 @@ import { CardProgress, isOverdue } from '@/components/CardProgress';
 import { checklistProgress } from '@/lib/checklist';
 import { Button } from '@/components/ui';
 import { useAuth, useStore } from '@/hooks';
-import { bannerPalette, categoryLabel, cn, pagePath, refusalOf, refusalText, sendJson } from '@/lib/utils';
+import { bannerPalette, categoryLabel, cn, pagePath } from '@/lib/utils';
 import { Covered, PageBanner } from 'wiki-formant/banner';
 import { describe } from 'wiki-formant/metadata';
 import { openingText } from 'wiki-formant/text';
 import { seeAlsoHeading, slugifyHeading } from 'wiki-formant/headings';
 import { SITE_NAME, SITE_URL } from '@/lib/site';
 import { AGO, useNow } from '@/lib/now';
-import { findTagByPath, getXrdRequired, isWithin, XRD_NOT_A_FEE, type SortOrder } from '@/lib/tags';
+import { findTagByPath, isWithin, type SortOrder } from '@/lib/tags';
 import { categoryHref, type Control, type FacetControlGroup, type FacetFilters, type SharedFacet } from '@/lib/taxonomy';
-import { createBlock } from '@/lib/block-utils';
 import { freshnessBanner, relativeTime } from 'wiki-formant/freshness';
-import { ArticleMeta, FacetBar, FacetSummary, PageWithInfobox, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
-import { RailHeadings, toast, useSavePhase, useSaveShortcut, useUnsavedChanges, type SaveWords } from 'wiki-formant/react';
-import { canStartSave } from 'wiki-formant/save';
+import { ArticleMeta, FacetBar, FacetSummary, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
+import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
 import type { WikiPage } from '@/types';
-import type { Block, InfoboxBlock } from '@/types/blocks';
+import type { Block } from '@/types/blocks';
 
 const LazyPageEditor = dynamic(() => import('./PageEditor'), {
   ssr: false,
@@ -49,25 +47,6 @@ const HistoryView = dynamic(() => import('@/components/HistoryView'), {
 });
 
 export { HistoryView };
-
-
-const BlockEditor = dynamic(() => import('@/components/BlockEditor').then(m => m.BlockEditor), { ssr: false, loading: () => <div className="h-64 skeleton" /> });
-const InfoboxEditor = dynamic(() => import('@/components/BlockEditor').then(m => m.InfoboxEditor), { ssr: false, loading: () => <div className="h-32 skeleton" /> });
-
-/** An article's blocks, its infobox edited apart in the rail beside them; both editors run it. */
-export function ArticleBlocksEditor({ content, onChange }: { content: Block[]; onChange: (content: Block[]) => void }) {
-  const infobox = findInfobox(content) || createBlock('infobox') as InfoboxBlock;
-  const mainBlocks = content.filter(b => b.type !== 'infobox');
-  return (
-    <PageWithInfobox infobox={
-      <aside className="infobox-editor">
-        <InfoboxEditor block={infobox} onChange={block => onChange([...mainBlocks, block])} />
-      </aside>
-    }>
-      <BlockEditor content={mainBlocks} onChange={blocks => onChange([...blocks, infobox])} />
-    </PageWithInfobox>
-  );
-}
 
 // ========== PAGE META (foot line) ==========
 // The page's provenance line. The revision count is text: the History link
@@ -94,45 +73,8 @@ function PageMeta({ page }: { page: WikiPage }) {
 }
 
 // ========== BANNER ==========
-export function Banner({ src, title, href = '/', editable, onUpload, onRemove, children }: { src?: string | null; title?: string; href?: string; editable?: boolean; onUpload?: (url: string) => void; onRemove?: () => void; children?: ReactNode }) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  // Numbers each upload; a later one, or Remove, supersedes it, so its picture never lands after.
-  const attemptRef = useRef(0);
-  const trackUpload = useStore(s => s.trackUpload);
-
-  const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !onUpload) return;
-    const attempt = ++attemptRef.current;
-    const current = () => attempt === attemptRef.current;
-    setIsUploading(true);
-    // Imported on use: the module carries Tiptap, which a reader never loads.
-    trackUpload(import('wiki-formant/editor').then(({ uploadImageTo }) => uploadImageTo('/api/upload')(file)))
-      .then(url => { if (current()) onUpload(url); }, (err: Error) => { if (current()) toast.error(err.message); })
-      .finally(() => { if (current()) setIsUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; });
-  };
-
-  const remove = () => {
-    attemptRef.current++;
-    setIsUploading(false);
-    onRemove?.();
-  };
-
-  const FileInput = <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />;
-
-  if (editable && !src) {
-    return (
-      <div className="banner-empty">
-        {FileInput}
-        <button onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="banner-upload-btn">
-          <div className="stack-sm items-center"><ImageIcon size={32} /><span>{isUploading ? 'Uploading...' : 'Add Banner Image'}</span></div>
-        </button>
-      </div>
-    );
-  }
-
-  // A page without a picture of its own is headed by art seeded by its address, in its section's palette: the art every link to it wears (`pageCover`).
+/** A page without a picture of its own is headed by art seeded by its address, in its section's palette: the art every link to it wears (`pageCover`). */
+export function Banner({ src, title, href = '/', actions, children }: { src?: string | null; title?: string; href?: string; actions?: ReactNode; children?: ReactNode }) {
   return (
     <PageBanner
       seed={href}
@@ -141,13 +83,7 @@ export function Banner({ src, title, href = '/', editable, onUpload, onRemove, c
       picture={src && <Image src={src} alt={title ? `${title} banner` : 'Page banner'} fill className="banner-image" sizes="100vw" priority />}
     >
       {children && <div className="banner-overlay-left">{children}</div>}
-      {editable && (
-        <div className="banner-actions">
-          {FileInput}
-          <button onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="icon-btn banner-action-btn" title="Change banner"><Upload size={16} /></button>
-          {onRemove && src && <button onClick={remove} className="icon-btn banner-action-btn text-error hover:text-error" title="Remove banner"><X size={16} /></button>}
-        </div>
-      )}
+      {actions}
     </PageBanner>
   );
 }
@@ -252,71 +188,14 @@ function ResultsBar({ name, tagPath, total, shown, sort, filters, letter, clearH
 /** What an edit URL opened without a session says. */
 const EDIT_AUTH = { title: 'Connect your wallet to edit', reason: 'Editing needs a connected Radix wallet holding the $XRD minimum for this page.' };
 
-// ========== SAVE PHASE ==========
-/** A refused save in both editors' words: the refusal's reason, and its next move where the reason does not say. */
-export const saveWords: SaveWords = (_status, body, res) => refusalText(refusalOf(res, body));
-
-export function ConflictNotice({ message }: { message: string }) {
-  return (
-    <div data-callout="warning">
-      <p>{message} Your changes were not saved: copy anything you want to keep, then <button type="button" className="link" onClick={() => window.location.reload()}>reload the latest version</button>.</p>
-    </div>
-  );
-}
-
 // ========== HOMEPAGE VIEW ==========
-export function HomepageView({ page, news = [], isEditing }: { page: WikiPage | null; news?: NewsItem[]; isEditing: boolean }) {
-  const router = useRouter();
-  const { status, isAuthenticated } = useAuth();
+export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?: NewsItem[] }) {
+  const { isAuthenticated } = useAuth();
   const connect = useStore(s => s.connect);
-  const [content, setContent] = useState<Block[]>((page?.content as unknown as Block[]) || []);
-  const [bannerImage, setBannerImage] = useState<string | null>(page?.bannerImage || null);
-  const write = useSavePhase();
+  const content = page?.content ?? [];
   // The homepage's h1 is for screen readers only, so its "On this page" opens on
   // the prose's sections rather than the title.
-  const headings = useMemo(() => pageHeadings('', content), [content]);
-
-  useEffect(() => {
-    if (page) { setContent((page.content as unknown as Block[]) || []); setBannerImage(page.bannerImage || null); }
-  }, [page]);
-
-  // Unsaved work is guarded as the article editor guards it, a refused save included.
-  const dirty = JSON.stringify({ content, bannerImage }) !== JSON.stringify({ content: page?.content || [], bannerImage: page?.bannerImage || null });
-  // An image still uploading is unsaved work too: leaving or saving now would lose it.
-  const uploading = useStore(s => s.uploads > 0);
-  const canSave = canStartSave(write.phase) && !uploading;
-  const confirmLeave = useUnsavedChanges(isEditing && (dirty || uploading) && write.phase.kind !== 'saving');
-  useSaveShortcut(() => { if (isEditing && canSave) handleSave(); });
-
-  if (isEditing && status !== 'signed-in') return <AuthRequired status={status} {...EDIT_AUTH} backHref="/" />;
-
-  async function handleSave() {
-    // The version it opened, so a save made meanwhile (a routine's, say) is a
-    // 409 to reload from rather than a revision silently written over.
-    if (await write.save(() => sendJson('/api/wiki', 'PUT', { title: page?.title, content, bannerImage, baseVersion: page?.version }), saveWords)) router.push('/');
-  }
-  const isSaving = write.phase.kind === 'saving';
-
-  if (isEditing) {
-    return (
-      <div className="stack">
-        <div className="spread">
-          <Link href="/" onClick={e => { if (!confirmLeave()) e.preventDefault(); }} className="row link-muted"><ArrowLeft size={16} /><span>Back to Homepage</span></Link>
-          <Button onClick={handleSave} disabled={!canSave} size="sm" title="Save (⌘S)"><Save size={16} />{uploading ? 'Uploading...' : isSaving ? 'Saving...' : 'Save Changes'}</Button>
-        </div>
-        <h1 id="edit-homepage">Edit Homepage</h1>
-        {write.phase.kind === 'failed' && <div data-callout="error"><p>{write.phase.error}</p></div>}
-        {write.phase.kind === 'conflict' && <ConflictNotice message={write.phase.error} />}
-        <div data-callout="info"><p>Editing the homepage requires holding <strong>{getXrdRequired('edit', '').toLocaleString('en-US')} XRD</strong> in your connected wallet. {XRD_NOT_A_FEE}</p></div>
-        <Banner src={bannerImage} editable onUpload={setBannerImage} onRemove={() => setBannerImage(null)} />
-        <ArticleBlocksEditor content={content} onChange={setContent} />
-        <div className="spread">
-          <Link href="/" onClick={e => { if (!confirmLeave()) e.preventDefault(); }}><Button variant="ghost">Cancel</Button></Link>
-          <Button onClick={handleSave} disabled={!canSave}><Save size={18} />{uploading ? 'Uploading...' : isSaving ? 'Saving...' : 'Save Changes'}</Button>
-        </div>
-      </div>
-    );
-  }
+  const headings = useMemo(() => pageHeadings('', page?.content ?? []), [page]);
 
   const infobox = findInfobox(content);
   const mainBlocks = infobox ? content.filter(b => b.type !== 'infobox') : content;
@@ -334,7 +213,7 @@ export function HomepageView({ page, news = [], isEditing }: { page: WikiPage | 
   return (
     <div className="stack">
       <RailHeadings headings={headings} />
-      <Banner src={bannerImage} title="Homepage">
+      <Banner src={page?.bannerImage} title="Homepage">
         <PageActions className="justify-end" editHref={isAuthenticated ? '/edit' : undefined} historyHref="/history" />
         <h1 className="sr-only">Radix ($XRD) – The Radix DLT Crypto Wiki</h1>
       </Banner>
@@ -488,7 +367,7 @@ export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters
 
   return (
     <div className="stack">
-      <Breadcrumbs path={tagPath} actions={<PageActions />} />
+      <Breadcrumbs path={tagPath} />
       <div className="spread">
         <h1 id={slugifyHeading(title)}>{title}</h1>
         <div className="row-lg">{controlItems}</div>
@@ -532,7 +411,7 @@ function CardLayout({ page, blocks, series, nowMs, children }: { page: WikiPage;
 
 function PageViewContent({ page, related, series, news, sections, listing, nowMs }: { page: WikiPage; related: RelatedPages; series: PageRef | null; news: NewsItem[]; sections?: ReactNode; listing?: ReactNode; nowMs: number }) {
   const { isAuthenticated } = useAuth();
-  const blocks = (page.content as unknown as Block[]) || [];
+  const blocks = page.content ?? [];
   const infobox = findInfobox(blocks);
   const showInfobox = infoboxHasContent(infobox, page.metadata, page.tagPath);
   // The synthetic freshness notice defers to an author-placed outdated banner.
@@ -588,7 +467,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
       <Banner src={page.bannerImage} title={page.title} href={viewPath}>
         <Breadcrumbs
           path={[...page.tagPath.split('/'), page.slug].filter(Boolean)} leafTitle={page.title}
-          actions={<PageActions editHref={isAuthenticated ? `${viewPath}/edit` : undefined} historyHref={`${viewPath}/history`} title={page.title} />}
+          actions={<PageActions editHref={isAuthenticated ? `${viewPath}/edit` : undefined} historyHref={`${viewPath}/history`} page={page} />}
         />
         <h1 id={slugifyHeading(page.title)} className="m-0!">{page.title}</h1>
       </Banner>

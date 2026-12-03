@@ -6,14 +6,13 @@ import { useState, useMemo, type ComponentProps } from 'react';
 import Link from 'next/link';
 import { LayoutGrid, List, User, SignalHigh, SignalMedium, SignalLow } from 'lucide-react';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
-import { PageActions } from '@/components/PageActions';
 import { UserAvatar } from '@/components/UserAvatar';
 import { Badge } from '@/components/ui';
 import { categoryLabel, cn } from '@/lib/utils';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { AGO, useNow } from '@/lib/now';
 import { formatDay, relativeTime } from 'wiki-formant/freshness';
-import { boardColumn, findTagByPath, getMetadataKeys, UNPLACED_COLUMN, type SortOrder } from '@/lib/tags';
+import { boardColumns, findTagByPath, getMetadataKeys, type SortOrder } from '@/lib/tags';
 import { NewPageControl, SortToggle } from './PageContent';
 import type { PageMetadata, IdeasPage } from '@/types';
 import { EmptyState } from 'wiki-formant/react-server';
@@ -49,10 +48,10 @@ const EMOJI_TONE: Record<string, Tone> = {
   '\u{1F7E2}': { color: 'success', variant: 'success' },    // 🟢
 };
 
-type StatusOption = { raw: string; label: string } & Tone;
+type StatusOption = { label: string } & Tone;
 
 function parseSelectOptions(options: string[]): StatusOption[] {
-  return options.map(raw => ({ raw, label: categoryLabel(raw), ...(EMOJI_TONE[String.fromCodePoint(raw.codePointAt(0)!)] ?? DEFAULT_TONE) }));
+  return options.map(raw => ({ label: categoryLabel(raw), ...(EMOJI_TONE[String.fromCodePoint(raw.codePointAt(0)!)] ?? DEFAULT_TONE) }));
 }
 
 /** A metadata value as a badge in its option's colour. */
@@ -165,16 +164,10 @@ export default function IdeasView({ tagPath, pages, sort }: { tagPath: string[];
     return groupFilter ? sorted.filter(p => (p.metadata as PageMetadata)?.workingGroup === groupFilter) : sorted;
   }, [pages, sort, groupFilter]);
 
-  const columns = useMemo(() => {
-    // A card whose status the board does not offer gets a column of its own, as
-    // get_ideas_board gives it, rather than appearing in none.
-    const raws = statusOptions.map(o => o.raw);
-    const unplaced = filtered.filter(p => boardColumn(p.metadata, raws) === null);
-    return [
-      ...statusOptions.map(opt => ({ ...opt, items: filtered.filter(p => boardColumn(p.metadata, raws) === opt.raw) })),
-      ...(unplaced.length ? [{ raw: '', label: UNPLACED_COLUMN, ...DEFAULT_TONE, items: unplaced }] : []),
-    ];
-  }, [filtered, statusOptions]);
+  const columns = useMemo(
+    () => boardColumns(filtered).map(c => ({ ...c, color: (statusOptions.find(o => o.label === c.label) ?? DEFAULT_TONE).color })),
+    [filtered, statusOptions],
+  );
 
   // The groups the cards carry, in the order tags.ts lists them.
   const groups = useMemo(() => {
@@ -194,7 +187,7 @@ export default function IdeasView({ tagPath, pages, sort }: { tagPath: string[];
 
   return (
     <div className="stack">
-      <Breadcrumbs path={tagPath} actions={<PageActions />} />
+      <Breadcrumbs path={tagPath} />
       <div className="spread">
         <h1 id={slugifyHeading(tag?.name || tagPath[tagPath.length - 1] || '')}>{tag?.name || tagPath[tagPath.length - 1]}</h1>
         {/* The board is the page's one region and the list view carries no

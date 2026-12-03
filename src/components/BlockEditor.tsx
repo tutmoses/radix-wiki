@@ -28,7 +28,7 @@ import type { AtomicBlock, Block, BlockType, InfoboxBlock, AssetPriceBlock, Netw
 // owning one. Module-level because the hook's upload callback depends on it.
 // Counted in the store while in flight, so the page's save waits for it.
 const postImage = uploadImageTo('/api/upload');
-const uploadImage = (file: File) => useStore.getState().trackUpload(postImage(file));
+export const uploadImage = (file: File) => useStore.getState().trackUpload(postImage(file));
 
 // The editor's state, its toolbar and the address field are `wiki-formant/editor`,
 // shared with caper and acuiq2. The toolbar shows every button the editor's nodes

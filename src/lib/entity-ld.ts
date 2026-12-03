@@ -12,9 +12,10 @@
 import { categoryLabel } from '@/lib/utils';
 import { assigneeName } from '@/lib/assignee';
 import { isoDate } from 'wiki-formant/freshness';
+import type { LdNode } from 'wiki-formant/metadata';
 import { plainText } from 'wiki-formant/text';
 import { decodeEntities } from 'wiki-formant/markdown';
-import { SITE_REFS, SITE_URL } from '@/lib/site';
+import { SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
 import { SERIES_SLUG, RECAP_PREFIX } from '@/lib/week-in-review';
 
 /** The terms the concept and protocol pages define, one set for the wiki. */
@@ -31,6 +32,18 @@ const WEEK_IN_REVIEW = {
   name: 'Radix Week in Review',
   url: `${SITE_URL}/blog/${SERIES_SLUG}`,
 };
+
+/** Data the wiki publishes, as a schema.org Dataset: `fields` say what it holds and where, the rest is the same for all of them. */
+export const datasetLd = (fields: { name: string; description: string; url: string; keywords: string[]; [key: string]: unknown }): LdNode => ({
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  creator: SITE_REFS.organization,
+  publisher: SITE_REFS.organization,
+  isPartOf: SITE_REFS.website,
+  license: WIKI_LICENSE.url,
+  isAccessibleForFree: true,
+  ...fields,
+});
 
 const MAX_MENTIONS = 20;
 

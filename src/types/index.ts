@@ -1,6 +1,7 @@
 // src/types/index.ts
 
-import type { User, WikiPage as WikiPageRow, Notification, Prisma } from '@prisma/client';
+import type { User, WikiPage as WikiPageRow, Notification } from '@prisma/client';
+import type { Block } from '@/types/blocks';
 
 // Auth types. The session and the wallet proof are shaped by the stack that
 // produces them, @/lib/auth; re-exported here so the rest of the app keeps
@@ -31,20 +32,20 @@ export type PageMetadata = Record<string, string>;
 
 /** A stored page as the views read it: the banner and co-editors are metadata keys, lifted out. */
 export type WikiPage = Omit<WikiPageRow, 'content' | 'metadata' | 'siteId'> & {
-  content: Prisma.JsonValue;
+  /** Null on list rows, where `snippet` stands in for it. */
+  content: Block[] | null;
   metadata?: PageMetadata | null;
   bannerImage: string | null;
   editorIds: string[];
   author?: WikiAuthor;
   revisionCount?: number;
-  /** Set on list rows, where it stands in for `content` (which they null out). */
   snippet?: string | null;
 };
 
 export type WikiPageInput = {
   slug?: string;
   title: string;
-  content: Prisma.JsonValue;
+  content: Block[];
   bannerImage?: string;
   tagPath: string;
   metadata?: PageMetadata;

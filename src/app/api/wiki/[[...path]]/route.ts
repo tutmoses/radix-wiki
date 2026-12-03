@@ -14,11 +14,10 @@ import { toListing } from 'wiki-formant/store';
 import { isReservedSlug, parsePath } from '@/lib/path';
 import { store, toWikiPage, withAuthor, withAuthors, deletePage, findDeletion, restoreRevision, searchPages, resolveBlockData, loadPageHistory, getCategoryPages, revalidatePage, pageTag, routeTags, CORPUS_TAG, type StoredRow } from '@/lib/wiki';
 import { blockIssues, validateBlocks } from '@/lib/block-utils';
-import { describeBlockIssues, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
+import { describeBlockIssues } from 'wiki-formant/validation';
 import { pageToMarkdown } from '@/lib/markdown';
 import { markdownDocument } from 'wiki-formant/markdown';
 import type { AuthSession, WikiPageInput, PageMetadata, NotificationType } from '@/types';
-import type { Block } from '@/types/blocks';
 import { trackSearch } from '@/lib/track';
 import { VARY_ACCEPT, corpusEtag, markdownHeaders, notModified, teachingNotFound, wantsMarkdown, json, errors, handleRoute } from 'wiki-formant/http';
 
@@ -101,7 +100,7 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
     const { searchParams } = new URL(request.url);
 
     // List mode
-    if (!path?.length && (searchParams.has('page') || searchParams.has('pageSize') || searchParams.has('q') || searchParams.has('tagPath') || searchParams.has('sort') || searchParams.has('ids') || searchParams.has('refs'))) {
+    if (!path?.length && (searchParams.has('page') || searchParams.has('pageSize') || searchParams.has('q') || searchParams.has('tagPath') || searchParams.has('sort') || searchParams.has('refs'))) {
       // Every page as a list block's picker offers it: its id, its title, and
       // where it lives.
       if (searchParams.has('refs')) {
@@ -109,27 +108,14 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
         return cachedJson(rows.map(r => ({ id: r.id, title: r.title, detail: r.tagPath || 'Homepage' })), LISTING);
       }
 
-      // Batch lookup by id, the shape `/api/users/search?ids=` already uses: it
-      // hydrates a list block's picked ids on the client.
-      const idsParam = searchParams.get('ids');
-      if (idsParam !== null) {
-        const ids = idsParam.split(',').filter(Boolean).slice(0, MAX_BLOCK_ROWS);
-        if (!ids.length) return json([]);
-        // The author's chosen order, not the database's: getPagesByIds already
-        // orders its server-resolved twin this way, and a list block that
-        // hydrates on the client must not reshuffle itself.
-        return json(await withAuthors(await store.byIds(ids)));
-      }
-
       const { page, pageSize } = parsePagination(searchParams);
       const q = searchParams.get('q')?.trim() || '';
       const tagPath = searchParams.get('tagPath');
       const sort = searchParams.get('sort') || 'updatedAt';
 
-      // The same rule getRecentPages applies server-side: a listing that names a
-      // path gets that path, hidden or not; one that names none is asking what
-      // changed on the wiki, and the answer to that is article space, or the
-      // recent-pages widget's hydration re-fetch would put the maintenance log on top.
+      // The same rule getRecentPages applies: a listing that names a path gets that
+      // path, hidden or not; one that names none is asking what changed on the
+      // wiki, and the answer to that is article space.
       const where = { siteId: '', tagPath: tagPath ?? { notIn: store.hidden } };
 
       if (q) {
@@ -148,8 +134,7 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       }
 
       // A path's pages by title are its category listing: the store's own query,
-      // which reads numbers as numbers (guide 10 after guide 9) and is the one the
-      // server-rendered page-list block runs, so the hydrated block cannot reshuffle.
+      // which reads numbers as numbers (guide 10 after guide 9).
       if (sort === 'title' && tagPath !== null) {
         const [items, total] = await Promise.all([
           store.list(tagPath, { sort: 'title', limit: pageSize, offset: (page - 1) * pageSize }),
@@ -253,7 +238,7 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       const md = pageToMarkdown({
         title: page.title,
         url: pageUrl(page.tagPath, page.slug),
-        content: await resolveBlockData((page.content as unknown as Block[]) || []),
+        content: await resolveBlockData(page.content ?? []),
         version: page.version,
         updatedAt: page.updatedAt,
         lastVerifiedAt: page.lastVerifiedAt,
@@ -314,7 +299,7 @@ export async function POST(request: NextRequest, context: RouteContext<PathParam
     if (isReservedSlug(tagPath, slug) || await store.get(tagPath, slug)) slug = `${slug}-${Date.now().toString(36)}`;
 
     const { page: row } = await store.save({
-      tagPath, slug, title, content: content as unknown as Block[],
+      tagPath, slug, title, content,
       metadata: storedMetadata(metadata, {}, { banner: bannerImage ?? null }) ?? {},
       authorId: auth.session.userId,
     });
@@ -348,18 +333,6 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
 
     const existing = await store.get(parsed.tagPath, parsed.slug);
 
-    // Homepage creation if it doesn't exist
-    if (!existing && parsed.type === 'homepage') {
-      const { page } = await store.save({
-        tagPath: '', slug: '', title: title || 'Homepage',
-        content: (content as unknown as Block[]) || [],
-        metadata: storedMetadata(undefined, {}, { banner: bannerImage ?? null }) ?? {},
-        authorId: auth.session.userId,
-      });
-      revalidatePage('', '');
-      return json(await withAuthor(page), 201);
-    }
-
     if (!existing) return errors.notFound('Page not found');
 
     // Only an article moves: the homepage and a hub article are their path's empty slug.
@@ -378,7 +351,7 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
     const isAuthor = existing.authorId === auth.session.userId;
     const result = await store.save({
       tagPath: existing.tagPath, slug: existing.slug, newSlug: slugUpdate,
-      title, content: content as unknown as Block[] | undefined,
+      title, content,
       metadata: storedMetadata(metadata, existing.metadata, {
         banner: bannerImage,
         editors: isAuthor ? editorIds : undefined,

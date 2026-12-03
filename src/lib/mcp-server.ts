@@ -8,20 +8,20 @@
 // The protocol edges (CORS, GET→405, −32700, bare 202, batch cap, teaching arg
 // validation) are `wiki-formant/mcp`, shared with the other wikis.
 
-import { prisma } from '@/lib/prisma/client';
-import { categoryLabel, pageUrl, pagePath, refusalOf, type WriteRefusal } from '@/lib/utils';
+import { categoryLabel, pageUrl, pageBase, refusalOf, type WriteRefusal } from '@/lib/utils';
 import { isoDate } from 'wiki-formant/freshness';
 import { SIBLING_WIKI, SITE_NAME, SITE_URL, X } from '@/lib/site';
 import { followNote } from 'wiki-formant/social';
 import { MCP_RATE_LIMIT, MCP_RATE_LIMIT_TEXT } from 'wiki-formant/rate-limit';
 import { buildLlmsTxt } from '@/lib/llms';
-import { boardColumn, getMetadataKeys, UNPLACED_COLUMN } from '@/lib/tags';
+import { boardColumns } from '@/lib/tags';
+import { getIdeasPages } from '@/lib/wiki';
 import { TOOLS, SERVER_INFO } from '@/lib/mcp-tools';
 import { getLedgerDayRows, parseDayRange } from '@/lib/radix/activity';
 import { trackMcpCall } from '@/lib/track';
 import { assigneeName } from '@/lib/assignee';
-import { checklistProgress } from '@/lib/checklist';
 import { uploadImage } from '@/lib/upload';
+import type { IdeasPage } from '@/types';
 import { McpToolError, readArgs, type McpServerConfig, type McpPrompt, type McpResource, type ToolContext } from 'wiki-formant/mcp';
 
 const INSTRUCTIONS = [
@@ -90,51 +90,29 @@ const PROMPTS: McpPrompt[] = [
   },
 ];
 
-// ========== DB SELECT SHAPES ==========
-
-const IDEAS_SELECT = { title: true, tagPath: true, slug: true, metadata: true, content: true, updatedAt: true } as const;
-
-// ========== IDEAS BOARD HELPERS ==========
-
 // ========== READ HANDLERS ==========
 //
 // The wiki's own reads are `wiki-formant/wiki-tools` (the manifest carries
 // their handlers); what is left here is what only this wiki serves.
 
 async function get_ideas_board(raw: Record<string, unknown>) {
-  const args = readArgs(raw);
-  const workingGroup = args.str('workingGroup');
-  const pages = await prisma.wikiPage.findMany({
-    where: { tagPath: { startsWith: 'ideas' } },
-    select: IDEAS_SELECT,
-    orderBy: { updatedAt: 'desc' },
+  const group = categoryLabel(readArgs(raw).str('workingGroup')).toLowerCase();
+  const pages = (await getIdeasPages('ideas')).filter(p => !group || categoryLabel(p.metadata?.workingGroup).toLowerCase() === group);
+  const card = ({ title, tagPath, slug, metadata, progress, updatedAt }: IdeasPage) => ({
+    title,
+    url: pageUrl(tagPath, slug),
+    workingGroup: categoryLabel(metadata?.workingGroup) || null,
+    priority: categoryLabel(metadata?.priority) || null,
+    assignee: assigneeName(metadata?.assignee),
+    deputy: assigneeName(metadata?.deputy),
+    target: metadata?.target || null,
+    progress,
+    updatedAt: isoDate(new Date(updatedAt)),
   });
-
-  const wgFilter = workingGroup ? categoryLabel(workingGroup).toLowerCase() : null;
-  const statusOptions = getMetadataKeys(['ideas']).find(k => k.key === 'status')?.options ?? [];
-
-  const cards = pages.map(p => {
-    const m = (p.metadata ?? {}) as Record<string, string>;
-    return {
-      title: p.title,
-      url: pageUrl(p.tagPath, p.slug),
-      workingGroup: categoryLabel(m.workingGroup) || null,
-      column: boardColumn(m, statusOptions),
-      priority: categoryLabel(m.priority) || null,
-      assignee: assigneeName(m.assignee),
-      deputy: assigneeName(m.deputy),
-      target: m.target || null,
-      progress: checklistProgress(p.content),
-      updatedAt: isoDate(p.updatedAt),
-    };
-  }).filter(c => !wgFilter || (c.workingGroup ?? '').toLowerCase() === wgFilter);
-
-  const columns = [...statusOptions, null].map(opt => {
-    const items = cards.filter(c => c.column === opt);
-    return { status: opt === null ? UNPLACED_COLUMN : categoryLabel(opt), count: items.length, cards: items.map(({ column, ...card }) => card) };
-  }).filter((c, i) => i < statusOptions.length || c.count > 0);
-
-  return { board: 'ideas', url: `${SITE_URL}/ideas`, totalCards: cards.length, columns };
+  return {
+    board: 'ideas', url: `${SITE_URL}/ideas`, totalCards: pages.length,
+    columns: boardColumns(pages).map(({ label, items }) => ({ status: label, count: items.length, cards: items.map(card) })),
+  };
 }
 
 /** A page's path segments as the REST route reads them, from the path or a pasted URL of it. */
@@ -209,8 +187,7 @@ async function forwardWrite(path: string, method: 'POST' | 'PUT' | 'DELETE', bod
 }
 
 async function create_page(args: Record<string, unknown>, request: Request) {
-  const { tagPath, title, content, metadata, slug, bannerImage } = args;
-  const result = await forwardWrite('/api/wiki', 'POST', { tagPath, title, content, metadata, slug, bannerImage }, request);
+  const result = await forwardWrite('/api/wiki', 'POST', args, request);
   return {
     created: true,
     url: pageUrl(result.tagPath as string, result.slug as string),
@@ -222,8 +199,7 @@ async function create_page(args: Record<string, unknown>, request: Request) {
 }
 
 async function edit_page(args: Record<string, unknown>, request: Request) {
-  const { tagPath, slug, content, title, revisionMessage, metadata, verified, baseVersion, newSlug, editorIds, bannerImage } = args;
-  const result = await forwardWrite(`/api/wiki${pagePath(tagPath as string, (slug as string) ?? '')}`, 'PUT', { content, title, revisionMessage, metadata, verified, baseVersion, newSlug, editorIds, bannerImage }, request);
+  const result = await forwardWrite(`/api/wiki${pageBase(args.tagPath as string, (args.slug as string) ?? '')}`, 'PUT', args, request);
   return {
     edited: true,
     url: pageUrl(result.tagPath as string, result.slug as string),

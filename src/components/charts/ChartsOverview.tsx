@@ -14,7 +14,8 @@ import { ACTIVITY_METRICS } from '@/lib/radix/metrics';
 import { XRD_ADDRESS } from '@/lib/radix/config';
 import { getLatestRecap, getNetworkEvents, getPageByAsset } from '@/lib/wiki';
 import { pagePath } from '@/lib/utils';
-import { SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
+import { SITE_URL } from '@/lib/site';
+import { datasetLd } from '@/lib/entity-ld';
 import { PageHeading } from '@/components/PageHeading';
 import { MetricChart, type Metric } from './MetricChart';
 import { TokenChart } from './TokenChart';
@@ -65,26 +66,20 @@ function statCards(stats: NetworkStats | null, xrd: TokenSummary | undefined, da
 }
 
 /** The daily series as a schema.org Dataset, with the CSV and JSON it downloads as. */
-function datasetLd(days: LedgerDayPoint[]) {
+function activityLd(days: LedgerDayPoint[]) {
   const first = days?.[0], last = days?.at(-1);
   const day = (p: LedgerDayPoint) => new Date(p.time * 1000).toISOString().slice(0, 10);
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Dataset',
+  return datasetLd({
     name: 'Radix network daily activity',
     description: 'Daily totals for the Radix mainnet, summed from the Gateway transaction stream: transactions, active and new accounts, components and resources created, NFTs minted, fees, $XRD burned and royalties.',
     url: `${SITE_URL}/charts`,
-    creator: SITE_REFS.organization,
-    publisher: SITE_REFS.organization,
-    license: WIKI_LICENSE.url,
-    isAccessibleForFree: true,
     keywords: ['Radix', 'XRD', 'blockchain', 'transactions', 'on-chain data'],
     ...(first && last && { temporalCoverage: `${day(first)}/${day(last)}` }),
     distribution: [
       { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: `${DATA_URL}?format=csv` },
       { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: DATA_URL },
     ],
-  };
+  });
 }
 
 function Section({ id, title, link, children }: { id: string; title: string; link?: ReactNode; children: ReactNode }) {
@@ -124,7 +119,7 @@ export default async function ChartsOverview() {
 
   return (
     <div className="stack">
-      {days && days.length > 0 && <JsonLd data={datasetLd(days)} />}
+      {days && days.length > 0 && <JsonLd data={activityLd(days)} />}
       <PageHeading icon={BarChart3} id="charts" title="Charts" description="Live Radix network statistics, validator directory, and ecosystem token data.">
         {recap && (
           <Link href={pagePath(recap.tagPath, recap.slug)} className="charts-recap">

@@ -18,26 +18,20 @@ import { Change } from './StatGrid';
 import { pagePath, shortenAddress } from '@/lib/utils';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { JsonLd } from 'wiki-formant/react-server';
-import { SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
+import { SITE_URL } from '@/lib/site';
+import { datasetLd } from '@/lib/entity-ld';
 
 /** One token's page as a Dataset keyed on its resource address, the token's canonical identifier. */
 function tokenLd(token: TokenDetail) {
   const label = token.name || token.symbol;
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Dataset',
+  return datasetLd({
     name: `${label} price, supply and holders`,
     description: `Price history, supply and largest holders for ${label} on the Radix ledger, read from OciSwap and the Radix Gateway.`,
     url: `${SITE_URL}/charts/tokens/${token.address}`,
     identifier: token.address,
-    creator: SITE_REFS.organization,
-    publisher: SITE_REFS.organization,
-    isPartOf: SITE_REFS.website,
-    license: WIKI_LICENSE.url,
-    isAccessibleForFree: true,
     keywords: ['Radix', token.symbol, 'token'].filter(Boolean),
     variableMeasured: ['price', 'total supply', 'holders'],
-  };
+  });
 }
 
 interface WikiPageRef {

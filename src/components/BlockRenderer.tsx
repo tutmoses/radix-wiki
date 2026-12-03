@@ -29,7 +29,6 @@ import {
 } from 'wiki-formant/block-views';
 import { processHtml } from '@/lib/html';
 import { useFetch } from '@/hooks';
-import { blockLimit, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
 import { Badge, TipJarQr } from '@/components/ui';
 import type { WikiPage, PageMetadata } from '@/types';
 import type { Block, ListBlock, AssetPriceBlock, NetworkChartBlock, RssFeedBlock, InfoboxBlock, AtomicBlock, TipJarBlock, BannerVariant } from '@/types/blocks';
@@ -88,30 +87,10 @@ const PageCard = memo(function PageCard({ page }: { page: WikiPage }) {
 });
 
 // ========== BLOCK VIEW COMPONENTS ==========
-/** Where an unresolved list reads its pages on the client: the same rows resolveBlockData queries. */
-function listUrl(block: ListBlock): string | null {
-  switch (block.source) {
-    case 'chosen':
-      return block.pages?.length ? `/api/wiki?ids=${block.pages.join(',')}` : null;
-    case 'newest':
-      return `/api/wiki?${new URLSearchParams({ pageSize: String(blockLimit(block.count, 5)), sort: 'updatedAt', ...(block.under && { tagPath: block.under }) })}`;
-    case 'under':
-      return block.under ? `/api/wiki?${new URLSearchParams({ pageSize: String(blockLimit(block.count, MAX_BLOCK_ROWS)), sort: 'title', tagPath: block.under })}` : null;
-  }
-}
-
 function ListBlockView({ block }: { block: ListBlock }) {
   const now = useNow();
-  // A server-resolved list never fetches, and `useFetch(null)` is idle, not
-  // loading, so the skeleton cannot flash over a list that already exists. The
-  // fetch is for a list drawn before the server has resolved it, as the
-  // homepage is just after a save.
-  const { data, status } = useFetch<WikiPage[]>(block.items ? null : listUrl(block), {
-    transform: d => (Array.isArray(d) ? d : d.items || []),
-  });
-  const pages = block.items || data || [];
-  if (status === 'loading' && !pages.length) return <div className="recent-pages-grid">{Array.from({ length: 2 }, (_, i) => <div key={i} className="h-32 skeleton" />)}</div>;
-  if (status === 'failed') return <EmptyState title="These pages could not be loaded." />;
+  // Filled on the server by resolveBlockData.
+  const pages = block.items ?? [];
   if (block.show === 'cards') {
     return pages.length
       ? <div className="recent-pages-grid">{pages.map(p => <PageCard key={p.id} page={p} />)}</div>

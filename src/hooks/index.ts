@@ -3,10 +3,8 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { usePathname } from 'next/navigation';
 import { create } from 'zustand';
 import { toast } from 'wiki-formant/react';
-import { parsePath } from '@/lib/path';
 import { sendJson } from '@/lib/utils';
 import type { AuthSession, RadixWalletData, WikiNotification } from '@/types';
 
@@ -62,36 +60,6 @@ export function useFetch<T>(url: string | null | undefined, opts?: { transform?:
   return state;
 }
 
-// ========== PAGE PATH HOOK ==========
-
-/**
- * `usePathname()`, with the root spelled the way the browser spells it.
- *
- * Next stores the root of an optional catch-all under `/index`
- * (`normalizePagePath('/')`), and on Vercel an ISR regeneration renders the
- * homepage at that path, so `usePathname()` reads `/index` on the server and `/`
- * in the browser. Anything client-side that branches on it then renders one
- * thing into the cached HTML and another at hydration: React #418. The build
- * prerender and `next start` render at `/`, so it shows only in production.
- *
- * This is `denormalizePagePath`'s rule, applied where the pathname is read.
- */
-function useWikiPathname(): string {
-  const pathname = usePathname();
-  return pathname === '/index' ? '/' : pathname;
-}
-
-export function usePagePath() {
-  const { tagPath, slug, suffix } = parsePath(useWikiPathname().split('/').filter(Boolean));
-  const isPage = !!slug;
-  return {
-    isPage,
-    isHistory: suffix === 'history',
-    tagPath: isPage ? tagPath : null,
-    slug: isPage ? slug : null,
-  };
-}
-
 // ========== STORE ==========
 
 /** The Radix dApp Toolkit: still loading, failed to load, or loaded with the wallet calls it offers. */
@@ -103,7 +71,6 @@ type Wallet =
       /** Settles when the wallet answers: null once it has, else what to tell the reader. */
       connect: () => Promise<string | null>;
       disconnect: () => void;
-      sendTransaction: (manifest: string) => Promise<{ transactionIntentHash: string }>;
     };
 
 /**
@@ -141,7 +108,6 @@ interface AppStore {
   /** Ends the attempt `timeout` names, and only that one, telling the reader `message` if there is one. */
   _endConnect: (timeout: ReturnType<typeof setTimeout>, message?: string | null) => void;
   setWallet: (wallet: Wallet) => void;
-  sendTransaction: (manifest: string) => Promise<{ transactionIntentHash: string }>;
   setSession: (session: AuthSession | null) => void;
   /** `answered` is false when the session check failed, which is not the same as no session. */
   sessionChecked: (answered: boolean) => void;
@@ -185,11 +151,6 @@ export const useStore = create<AppStore>()((set, get) => ({
     if (prev.kind !== 'loading' || auth.kind !== 'connecting') return;
     if (wallet.kind === 'ready') sendConnect(wallet, auth.timeout);
     else if (wallet.kind === 'unavailable') get()._endConnect(auth.timeout, WALLET_UNAVAILABLE);
-  },
-  sendTransaction: async (manifest) => {
-    const { wallet } = get();
-    if (wallet.kind !== 'ready') throw new Error(wallet.kind === 'unavailable' ? WALLET_UNAVAILABLE : 'Wallet not connected');
-    return wallet.sendTransaction(manifest);
   },
   setSession: (session) => set({ session }),
   sessionChecked: (answered) => set(s => s.auth.kind === 'checking' ? { auth: { kind: answered ? 'idle' : 'unreadable' } } : {}),

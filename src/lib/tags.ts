@@ -182,18 +182,20 @@ const isUnder = (paths: Set<string>, tagPath: string): boolean =>
 const isSharedPath = (tagPath: string): boolean => isUnder(SHARED_PATHS, tagPath);
 
 /**
- * The status option a board card sits under, matched by label so an option
- * whose decoration changed still matches; null for a status the board does not
- * offer. The Ideas board and get_ideas_board both place cards by this, so a card
- * cannot sit on one and be missing from the other.
+ * The Ideas cards under each status the board offers, matched by label so an
+ * option whose decoration changed still matches. A card with any other status
+ * gets a last column of its own. The board and get_ideas_board both place cards
+ * by this, so a card cannot sit on one and be missing from the other.
  */
-export const boardColumn = (metadata: unknown, options: readonly string[]): string | null => {
-  const status = categoryLabel((metadata as Record<string, string> | null)?.status);
-  return (status && options.find(o => categoryLabel(o) === status)) || null;
-};
-
-/** Where `boardColumn` puts a card it cannot place. */
-export const UNPLACED_COLUMN = 'Uncategorized';
+export function boardColumns<T extends { metadata?: Record<string, string> | null }>(cards: T[]): { label: string; items: T[] }[] {
+  const labels = (getMetadataKeys(['ideas']).find(k => k.key === 'status')?.options ?? []).map(o => categoryLabel(o));
+  const under = (card: T) => categoryLabel(card.metadata?.status);
+  const unplaced = cards.filter(c => !labels.includes(under(c)));
+  return [
+    ...labels.map(label => ({ label, items: cards.filter(c => under(c) === label) })),
+    ...(unplaced.length ? [{ label: 'Uncategorized', items: unplaced }] : []),
+  ];
+}
 
 export const TAG_TREE = createTree<TagNode>(TAG_HIERARCHY, { globalKeys: GLOBAL_METADATA_KEYS });
 

@@ -105,11 +105,6 @@ export function RadixProvider({ children }: { children: React.ReactNode }) {
             return r.isErr() ? connectFailure(r.error) : null;
           },
           disconnect: () => rdt.disconnect(),
-          sendTransaction: async (manifest: string) => {
-            const r = await rdt.walletApi.sendTransaction({ transactionManifest: manifest });
-            if (r.isErr()) throw new Error(r.error.message ?? 'Transaction failed');
-            return { transactionIntentHash: r.value.transactionIntentHash };
-          },
         });
       } catch (error) {
         console.error('Failed to initialize Radix DApp Toolkit:', error);

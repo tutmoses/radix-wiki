@@ -253,17 +253,12 @@ export const getPageRef = cached('getPageRef',
   path => [pageTag(path)],
 );
 
-export function isIdeasPath(tagPath: string): boolean {
-  return tagPath === 'ideas' || tagPath.startsWith('ideas/');
-}
-
 export const getIdeasPages = cached('getIdeasBoard',
-  async (tagPath: string, limit = 200): Promise<IdeasPage[]> => {
+  async (tagPath: string): Promise<IdeasPage[]> => {
     // Content is read only to count each card's tick-boxes; the board gets the count.
     const pages = await prisma.wikiPage.findMany({
       where: { siteId: '', tagPath: { startsWith: tagPath } },
       orderBy: { updatedAt: 'desc' },
-      take: limit,
     });
     const rows = await withAuthors(pages.map(p => ({ ...p, metadata: asMeta(p.metadata), snippet: '' })));
     return rows.map(p => ({

@@ -40,9 +40,12 @@ export function shortenAddress(address: string | null | undefined, chars: number
  * hub article — and both live at the path their tag path already names, so the
  * segments are joined rather than interpolated with a slash that has nothing after it.
  */
-export function pagePath(tagPath: string, slug: string): string {
+export const pagePath = (tagPath: string, slug: string): string => pageBase(tagPath, slug) || '/';
+
+/** `pagePath` to append to (`/edit`, `/history`, after `/api/wiki`): empty for the homepage, whose path is the slash alone. */
+export function pageBase(tagPath: string, slug: string): string {
   const path = [tagPath, slug].filter(Boolean).join('/');
-  return `/${ROOT_ADDRESS.get(path) ?? path}`;
+  return path && `/${ROOT_ADDRESS.get(path) ?? path}`;
 }
 
 /** The one absolute URL for a page. Every export that advertises a page URL

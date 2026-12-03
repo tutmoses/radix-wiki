@@ -6,12 +6,12 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { EmptyState, JsonLd } from 'wiki-formant/react-server';
 import { parsePath } from '@/lib/path';
-import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSubtreeRefs, getPageRef, isIdeasPath, getIdeasPages, getPageHistory, findDeletion, resolveBlockData, getPageByAsset, getSiblingPages, getAssetPages, getTitleIndex } from '@/lib/wiki';
+import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSubtreeRefs, getPageRef, getIdeasPages, getPageHistory, findDeletion, resolveBlockData, getPageByAsset, getSiblingPages, getAssetPages, getTitleIndex } from '@/lib/wiki';
 import { getMaintenanceQueues } from '@/lib/maintenance';
 import { getSession } from '@/lib/auth';
 import { rankRelated, taxonomy } from '@/lib/taxonomy';
 import { categoryView } from 'wiki-formant/category';
-import { findTagByPath, getMainArticle, getSortOrder, tagLabel, tagPaths, TAG_TREE, type SortOrder } from '@/lib/tags';
+import { findTagByPath, getMainArticle, getSortOrder, isWithin, tagLabel, tagPaths, TAG_TREE, type SortOrder } from '@/lib/tags';
 import { highlightBlocks } from '@/lib/highlight';
 import { splitNews, tickerNews, type NewsItem } from '@/lib/news';
 import { processBlocks } from '@/lib/html';
@@ -40,7 +40,7 @@ import { pageDescription, pagePath, pageUrl } from '@/lib/utils';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { CARD, SITE_DESCRIPTION, SITE_NAME, SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
 import { ogMetadata } from '@/lib/og';
-import { articleType, aboutEntity, articleGraphProps, articleLearningProps } from '@/lib/entity-ld';
+import { articleType, aboutEntity, articleGraphProps, articleLearningProps, datasetLd } from '@/lib/entity-ld';
 import { getTokenDetail, getTopTokens } from '@/lib/radix/tokens';
 import type { Block } from '@/types/blocks';
 import type { WikiPage } from '@/types';
@@ -133,7 +133,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const hub = await getCategoryHub(parsed.tagPath);
     const categoryName = tagLabel(tagSegments);
     const parentPath = tagSegments.slice(0, -1).join(' › ');
-    const hubExcerpt = (hub?.metadata as Record<string, string> | null)?.excerpt;
+    const hubExcerpt = hub?.metadata?.excerpt;
     const title = hub?.title || categoryName;
     // The SERP form, as on articles: a hub's seoTitle, else the tag's own, so a
     // listing never shares its main article's title.
@@ -224,30 +224,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  *  round-trips the state intact. */
 const NON_RENDER_METADATA = ['state'];
 
-async function withProcessedContent<T extends { title: string; content: unknown; metadata?: unknown }>(stored: T | null): Promise<T | null> {
-  if (!stored || !Array.isArray(stored.content)) return stored;
+async function withProcessedContent(stored: WikiPage | null): Promise<WikiPage | null> {
+  if (!stored?.content) return stored;
   // Sanitise first, then decorate. Highlighting re-serialises the whole block
   // through rehype, which would carry an `onerror` straight through, and the
   // heading anchors and link rewrites below are our own markup.
   const page = sanitizePage(stored);
-  let content = page.content as Block[];
-  content = await resolveBlockData(content);
+  let content = await resolveBlockData(page.content ?? []);
   if (hasCodeBlocksInContent(content)) content = await highlightBlocks(content);
   // Normalise HTML server-side so SSR output has demoted h1s, alt attrs, and correct link attributes.
   // The title's id is reserved: PageView renders it as the page's <h1 id>.
   content = processBlocks(content, [slugifyHeading(page.title)]);
-  const metadata = page.metadata && typeof page.metadata === 'object'
-    ? Object.fromEntries(Object.entries(page.metadata as Record<string, unknown>).filter(([k]) => !NON_RENDER_METADATA.includes(k)))
-    : page.metadata;
+  const metadata = Object.fromEntries(Object.entries(page.metadata ?? {}).filter(([k]) => !NON_RENDER_METADATA.includes(k)));
   return { ...page, content, metadata };
-}
-
-function countWords(blocks: unknown): number {
-  if (!Array.isArray(blocks)) return 0;
-  const text = leafBlocks(blocks as Block[])
-    .map(b => (b.type === 'content' ? (b.text || '').replace(/<[^>]+>/g, '') : ''))
-    .join(' ');
-  return text.split(/\s+/).filter(Boolean).length;
 }
 
 /** The top-level section a page files under: `article:section` and `articleSection` both. */
@@ -257,8 +246,9 @@ function sectionOf(tagPath: string | null | undefined): string | undefined {
 }
 
 /**
- * The page as an Article. The envelope and the citations are
- * `wiki-formant/metadata`; `extra` carries what only this wiki states.
+ * The page as an Article, and as an FAQPage when its content blocks ask two or
+ * more questions in their own h2/h3 headings (null otherwise). The envelope and
+ * the citations are `wiki-formant/metadata`; `extra` carries what only this wiki states.
  */
 function pageLd(page: WikiPage, url: string, titles: Record<string, string>) {
   const section = sectionOf(page.tagPath);
@@ -267,20 +257,10 @@ function pageLd(page: WikiPage, url: string, titles: Record<string, string>) {
   // same generated card the OG tags already use, rather than no image at all.
   const image = page.bannerImage || cardUrl(CARD, { title: page.title, tagPath: page.tagPath });
   const about = aboutEntity(page.tagPath, page.title, page.metadata, { description, image, url });
-  // References, content and code blocks are usually top-level, but infobox/columns can nest them.
-  const leaves = Array.isArray(page.content) ? leafBlocks(page.content as unknown as Block[]) : [];
-  const references = leaves.flatMap(b => (b.type === 'references' ? b.items ?? [] : []));
-  const graph = articleGraphProps({
-    tagPath: page.tagPath,
-    slug: page.slug,
-    url,
-    metadata: page.metadata,
-    html: leaves.map(b => (b.type === 'content' ? b.text || '' : '')).join('\n'),
-    codeTabs: leaves.flatMap(b => (b.type === 'codeTabs' ? b.tabs : [])),
-    lastVerifiedAt: page.lastVerifiedAt,
-    titles,
-  });
-  return articleLd({
+  // Leaves, since infobox and columns nest references, content and code blocks.
+  const leaves = leafBlocks(page.content ?? []);
+  const html = leaves.map(b => (b.type === 'content' ? b.text || '' : '')).join('\n');
+  const article = articleLd({
     type: articleType(page.tagPath, page.slug),
     headline: page.title,
     url,
@@ -294,16 +274,26 @@ function pageLd(page: WikiPage, url: string, titles: Record<string, string>) {
     publisher: SITE_REFS.organization,
     isPartOf: SITE_REFS.website,
     license: WIKI_LICENSE.url,
-    citation: citationsFromReferences(references),
+    citation: citationsFromReferences(leaves.flatMap(b => (b.type === 'references' ? b.items ?? [] : []))),
     extra: {
-      wordCount: countWords(page.content),
+      wordCount: html.replace(/<[^>]+>/g, '').split(/\s+/).filter(Boolean).length,
       ...(section && { articleSection: section }),
       ...(page.version && { version: page.version }),
       ...(about && { about }),
       ...articleLearningProps(page.tagPath, page.metadata),
-      ...graph,
+      ...articleGraphProps({
+        tagPath: page.tagPath,
+        slug: page.slug,
+        url,
+        metadata: page.metadata,
+        html,
+        codeTabs: leaves.flatMap(b => (b.type === 'codeTabs' ? b.tabs : [])),
+        lastVerifiedAt: page.lastVerifiedAt,
+        titles,
+      }),
     },
   });
+  return { article, faq: faqPageLd(questionPairs(html), url) };
 }
 
 /** Radix the network and its token, the subject the homepage explains, named as the coin listings and its makers name it. */
@@ -353,37 +343,18 @@ function homepageLd(page: WikiPage | null, news: NewsItem[]) {
         },
       }),
     },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'Dataset',
+    datasetLd({
       '@id': `${SITE_URL}/#corpus`,
       name: `${SITE_NAME} corpus`,
       description: 'Every article on RADIX Wiki – the Radix protocol, its ecosystem, developer guides and governance history – as plain text for language models, as RSS, and through an MCP server.',
       url: SITE_URL,
-      creator: SITE_REFS.organization,
-      publisher: SITE_REFS.organization,
-      license: WIKI_LICENSE.url,
-      isAccessibleForFree: true,
       keywords: ['Radix', 'XRD', 'Scrypto', 'blockchain', 'encyclopedia'],
       distribution: [
         { '@type': 'DataDownload', encodingFormat: 'text/plain', contentUrl: `${SITE_URL}/llms.txt` },
         { '@type': 'DataDownload', encodingFormat: 'application/rss+xml', contentUrl: `${SITE_URL}/blog.xml` },
       ],
-    },
+    }),
   ];
-}
-
-/**
- * The page as an FAQPage, when its content blocks ask two or more questions in
- * their own h2/h3 headings; null otherwise. Columns nest content blocks, so the
- * walk is over leaves.
- */
-function pageFaqLd(page: WikiPage, url: string) {
-  if (!Array.isArray(page.content)) return null;
-  const html = leafBlocks(page.content as unknown as Block[])
-    .map(b => (b.type === 'content' ? b.text || '' : ''))
-    .join('\n');
-  return faqPageLd(questionPairs(html), url);
 }
 
 /** `items` are the category's pages, or — for a container that holds none — its sections. */
@@ -455,21 +426,13 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   if (parsed.type === 'homepage') {
     const page = await withProcessedContent(await getHomepage());
     // The news leaves the article for the ticker under the banner, which carries headlines only.
-    const news = splitNews((page?.content ?? []) as unknown as Block[]);
+    const news = splitNews(page?.content ?? []);
     return (
       <>
         {homepageLd(page, news.items).map(data => <JsonLd key={String(data['@id'])} data={data} />)}
-        <HomepageView page={page && { ...page, content: news.blocks as unknown as WikiPage['content'] }} news={tickerNews(news)} isEditing={false} />
+        <HomepageView page={page && { ...page, content: news.blocks }} news={tickerNews(news)} />
       </>
     );
-  }
-
-  // Every editor gets the stored row, cleaned but undecorated, as an article's
-  // does below. The processed row carries heading anchors, resolved page lists
-  // and highlighted code, which a save would write back.
-  if (parsed.type === 'edit' && !parsed.tagPath && !parsed.slug) {
-    const page = await getHomepage();
-    return <HomepageView page={page && sanitizePage(page)} isEditing={true} />;
   }
 
   if (parsed.type === 'category') {
@@ -496,7 +459,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
       return <PageView page={null} tagPath={parsed.tagPath} slug="" isEditMode={false} nowMs={nowMs} />;
     }
 
-    if (isIdeasPath(parsed.tagPath)) {
+    if (isWithin(parsed.tagPath, 'ideas')) {
       const defaultSort = getSortOrder(tagSegments);
       const ideasSort = (sortParam && VALID_SORTS.has(sortParam) ? sortParam : defaultSort) as SortOrder;
       const pages = await getIdeasPages(parsed.tagPath);
@@ -531,7 +494,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
 
     return (
       <>
-        {hub && <JsonLd data={pageLd(hub, categoryUrl, await getTitleIndex())} />}
+        {hub && <JsonLd data={pageLd(hub, categoryUrl, await getTitleIndex()).article} />}
         <JsonLd data={categoryLd(categoryName, categoryUrl, pages.length ? pages : allSubcategories, tag?.description)} />
         <CategoryView
           tagPath={tagSegments} pages={pages} sort={sort} total={total}
@@ -547,9 +510,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     const data = await getPageHistory(parsed.tagPath, parsed.slug);
     // No page, no history: an empty view answering 200 for any slug is a soft 404.
     if (!data) notFound();
-    // The homepage's own history is `''`/`''` — the same call, told to head itself
-    // "Homepage History" and to reach the root API route.
-    return <Suspense fallback={<PageSkeleton />}><HistoryView data={data} tagPath={parsed.tagPath} slug={parsed.slug} isHomepage={!parsed.tagPath && !parsed.slug} /></Suspense>;
+    return <Suspense fallback={<PageSkeleton />}><HistoryView data={data} tagPath={parsed.tagPath} slug={parsed.slug} /></Suspense>;
   }
 
   const rawPage = await getPage(parsed.tagPath, parsed.slug);
@@ -586,11 +547,11 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   const series = mainArticle && mainArticle !== `${parsed.tagPath}/${parsed.slug}` ? await getPageRef(mainArticle) : null;
   // The canonical address: a root article's is its short one.
   const url = pageUrl(parsed.tagPath, parsed.slug);
-  const faq = page && pageFaqLd(page, url);
+  const ld = page && pageLd(page, url, await getTitleIndex());
   return (
     <>
-      {page && <JsonLd data={pageLd(page, url, await getTitleIndex())} />}
-      {faq && <JsonLd data={faq} />}
+      {ld && <JsonLd data={ld.article} />}
+      {ld?.faq && <JsonLd data={ld.faq} />}
       <PageView page={page} tagPath={parsed.tagPath} slug={parsed.slug} isEditMode={parsed.suffix === 'edit'} related={related} series={series} news={page && parsed.suffix !== 'edit' ? await getNews() : []} nowMs={nowMs} />
     </>
   );

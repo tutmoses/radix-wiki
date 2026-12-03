@@ -43,7 +43,6 @@ function weekLabel(iso) {
 // label ends on an issue number ("…series, Issue #9:"), and a sentinel with the
 // colon would miss it and append a second nav.
 const NAV_MARK = 'Radix Week in Review series';
-const LEGACY_FOOTER = /is a knowledge and community hub/i;
 const FEED_PATH = '/week-in-review.xml';
 
 // A run of 16 characters with nowhere to break: an address, a URL, a hash, a field
@@ -273,11 +272,8 @@ async function sync(client, stateOverride) {
       blocks[at] = { ...blocks[at], text: html };
       action = dupes.length ? `nav rewritten, ${dupes.length} duplicate(s) removed` : 'nav rewritten';
     } else {
-      // Three older recaps carry a legacy site-footer block; the nav belongs above it.
-      const footer = blocks.findIndex((b) => typeof b.text === 'string' && LEGACY_FOOTER.test(b.text));
-      const pos = footer >= 0 ? footer : blocks.length;
-      blocks.splice(pos, 0, { id: uid(), type: 'content', text: html });
-      action = footer >= 0 ? 'nav added (above legacy footer)' : 'nav added';
+      blocks.push({ id: uid(), type: 'content', text: html });
+      action = 'nav added';
     }
 
     const version = await writeRevision(client, r, blocks, { change: 'patch', message: 'Rebuild the series navigation from the published recaps', dry: DRY });

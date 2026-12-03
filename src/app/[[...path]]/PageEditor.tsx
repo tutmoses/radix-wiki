@@ -2,25 +2,27 @@
 
 'use client';
 
-import { useState, useEffect, useMemo, useRef, useCallback, type KeyboardEvent } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Save, Trash2, Link2, X } from 'lucide-react';
+import { ArrowLeft, Save, Trash2, Link2, Upload, X, Image as ImageIcon } from 'lucide-react';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageActions } from '@/components/PageActions';
-import { EmptyState, Highlight } from 'wiki-formant/react-server';
+import { BlockEditor, InfoboxEditor, uploadImage } from '@/components/BlockEditor';
+import { findInfobox } from '@/components/BlockRenderer';
+import { EmptyState, Highlight, PageWithInfobox } from 'wiki-formant/react-server';
 import { Button, Input } from '@/components/ui';
 import { useAuth, useStore } from '@/hooks';
-import { pagePath, refusalOf, refusalText, sendJson } from '@/lib/utils';
+import { pageBase, pagePath, refusalOf, refusalText, sendJson } from '@/lib/utils';
 import { isReservedSlug } from '@/lib/path';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { isAuthorOnlyPath, isLockedPage, isWithin, deleteRight, canEditAuthorOnlyPage, getMetadataKeys, getXrdRequired, XRD_NOT_A_FEE, type MetadataKeyDefinition } from '@/lib/tags';
 import { createBlock } from '@/lib/block-utils';
-import { ArticleBlocksEditor, Banner, ConflictNotice, saveWords } from './PageContent';
+import { Banner } from './PageContent';
 import { pageHeadings } from '@/lib/html';
 import type { WikiPage, PageMetadata } from '@/types';
-import type { Block } from '@/types/blocks';
-import { RailHeadings, toast, useSavePhase, useSaveShortcut, useTypeahead, useUnsavedChanges, useClickOutside } from 'wiki-formant/react';
+import type { Block, InfoboxBlock } from '@/types/blocks';
+import { RailHeadings, toast, useSavePhase, useSaveShortcut, useTypeahead, useUnsavedChanges, useClickOutside, type SaveWords } from 'wiki-formant/react';
 import { canStartSave } from 'wiki-formant/save';
 import { WikiLine } from 'wiki-formant/editor';
 import { assigneeName } from '@/lib/assignee';
@@ -227,7 +229,70 @@ function EditorWhitelist({ editors: list, onAdd, onRemove }: {
   );
 }
 
+// ========== BANNER AND BLOCKS ==========
+function BannerEditor({ src, onChange }: { src: string | null; onChange: (src: string | null) => void }) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  // Numbers each upload; a later one, or Remove, supersedes it, so its picture never lands after.
+  const attemptRef = useRef(0);
+
+  const handleUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const attempt = ++attemptRef.current;
+    const current = () => attempt === attemptRef.current;
+    setIsUploading(true);
+    uploadImage(file)
+      .then(url => { if (current()) onChange(url); }, (err: Error) => { if (current()) toast.error(err.message); })
+      .finally(() => { if (current()) setIsUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; });
+  };
+
+  const remove = () => {
+    attemptRef.current++;
+    setIsUploading(false);
+    onChange(null);
+  };
+
+  const fileInput = <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />;
+  const choose = () => fileInputRef.current?.click();
+
+  return src ? (
+    <Banner src={src} actions={
+      <div className="banner-actions">
+        {fileInput}
+        <button onClick={choose} disabled={isUploading} className="icon-btn banner-action-btn" title="Change banner"><Upload size={16} /></button>
+        <button onClick={remove} className="icon-btn banner-action-btn text-error hover:text-error" title="Remove banner"><X size={16} /></button>
+      </div>
+    } />
+  ) : (
+    <div className="banner-empty">
+      {fileInput}
+      <button onClick={choose} disabled={isUploading} className="banner-upload-btn">
+        <div className="stack-sm items-center"><ImageIcon size={32} /><span>{isUploading ? 'Uploading...' : 'Add Banner Image'}</span></div>
+      </button>
+    </div>
+  );
+}
+
+/** An article's blocks, its infobox edited apart in the rail beside them. */
+function ArticleBlocksEditor({ content, onChange }: { content: Block[]; onChange: (content: Block[]) => void }) {
+  const infobox = findInfobox(content) || createBlock('infobox') as InfoboxBlock;
+  const mainBlocks = content.filter(b => b.type !== 'infobox');
+  return (
+    <PageWithInfobox infobox={
+      <aside className="infobox-editor">
+        <InfoboxEditor block={infobox} onChange={block => onChange([...mainBlocks, block])} />
+      </aside>
+    }>
+      <BlockEditor content={mainBlocks} onChange={blocks => onChange([...blocks, infobox])} />
+    </PageWithInfobox>
+  );
+}
+
 // ========== PAGE EDITOR ==========
+/** A refused save's reason, and its next move where the reason does not say. */
+const saveWords: SaveWords = (_status, body, res) => refusalText(refusalOf(res, body));
+
 /**
  * The $XRD gate, asked before any writing happens rather than met as a 403
  * after the save. `unknown` is a check that did not answer (an unreadable
@@ -258,7 +323,7 @@ function initialFields(page: WikiPage | undefined, tagPath: string, slug: string
   return page
     ? {
         title: page.title,
-        content: page.content as unknown as Block[],
+        content: page.content ?? [],
         bannerImage: page.bannerImage || null,
         metadata: (page.metadata as PageMetadata) || {},
         slug: { kind: 'typed', value: page.slug },
@@ -272,9 +337,10 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
   const router = useRouter();
   const { user } = useAuth();
   const isCreating = !page;
-  const viewPath = pagePath(tagPath, slug);
-  // A category's hub article lives at the empty slug and is reached by its
-  // category's own URL, so there is no slug to edit and no rename to offer.
+  const base = pageBase(tagPath, slug);
+  const viewPath = base || '/';
+  // The homepage and a category's hub article live at the empty slug, reached by
+  // their path's own URL, so there is no slug to edit and no rename to offer.
   const isHub = !isCreating && !slug;
   const [initial] = useState(() => initialFields(page, tagPath, slug));
   const [fields, setFields] = useState(initial);
@@ -346,7 +412,7 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
     // from rather than an edit silently written over. A taken slug is an edit
     // the reader can make and save again; only a reload fixes a page that moved.
     const landed = await write.save(() => page
-      ? sendJson(`/api/wiki${pagePath(tagPath, slug)}`, 'PUT', { title, content, bannerImage, metadata, newSlug, editorIds, verified, baseVersion: page.version, revisionMessage: revisionMessage.trim() || undefined })
+      ? sendJson(`/api/wiki${base}`, 'PUT', { title, content, bannerImage, metadata, newSlug, editorIds, verified, baseVersion: page.version, revisionMessage: revisionMessage.trim() || undefined })
       : sendJson('/api/wiki', 'POST', { title, content, bannerImage, metadata, tagPath, slug: newSlug || slug || undefined }), saveWords);
     if (landed) {
       const data = landed.body as WikiPage & { isFirstContribution?: boolean };
@@ -396,7 +462,7 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
       <RailHeadings headings={headings} />
       <Breadcrumbs
         path={[...tagPath.split('/'), slug].filter(Boolean)} suffix={isCreating ? 'Create' : 'Edit'}
-        actions={page && <PageActions historyHref={`${viewPath}/history`} title={page.title} />}
+        actions={page && <PageActions historyHref={`${base}/history`} page={page} />}
       />
       {/* A child of the article, not the header, so it stays stuck for the whole edit. */}
       <div className="editor-bar">
@@ -410,7 +476,11 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
           <div data-callout="info"><p>{isCreating ? 'Creating a page in' : 'Editing the page at'} <code>{isCreating ? `/${tagPath}` : viewPath}</code> requires holding <strong>{getXrdRequired(isCreating ? 'create' : 'edit', tagPath).toLocaleString('en-US')} XRD</strong> in your connected wallet. {XRD_NOT_A_FEE}</p></div>
         ) : null}
         {write.phase.kind === 'failed' && <div data-callout="error"><p>{write.phase.error}</p></div>}
-        {write.phase.kind === 'conflict' && <ConflictNotice message={write.phase.error} />}
+        {write.phase.kind === 'conflict' && (
+          <div data-callout="warning">
+            <p>{write.phase.error} Your changes were not saved: copy anything you want to keep, then <button type="button" className="link" onClick={() => window.location.reload()}>reload the latest version</button>.</p>
+          </div>
+        )}
         <input type="text" id={slugifyHeading(title) || undefined} value={title} onChange={e => patch({ title: e.target.value })} placeholder="Page Title" className="input-ghost text-h1 font-bold" autoFocus={isCreating} />
         <div className="slug-editor">
           <Link2 size={14} />
@@ -432,7 +502,7 @@ export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; t
           </>
         )}
       </header>
-      <Banner src={bannerImage} editable onUpload={url => patch({ bannerImage: url })} onRemove={() => patch({ bannerImage: null })} />
+      <BannerEditor src={bannerImage} onChange={url => patch({ bannerImage: url })} />
       <MetadataFields metadataKeys={metadataKeys} metadata={metadata} onChange={m => patch({ metadata: m })} invalidKeys={missing} />
       {isAuthor && isAuthorOnlyPath(tagPath) && !isCreating && (
         <EditorWhitelist

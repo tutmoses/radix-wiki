@@ -13,7 +13,7 @@ import { UserAvatar } from '@/components/UserAvatar';
 import { EmptyState, RevisionChanges } from 'wiki-formant/react-server';
 import { changeSummary } from 'wiki-formant/revisions';
 import { SortHeader, restoreViaPost, useRevisionRestore, useTableSort } from 'wiki-formant/react';
-import { cn, pagePath } from '@/lib/utils';
+import { cn, pageBase } from '@/lib/utils';
 import { formatDay } from 'wiki-formant/freshness';
 import { BLOCK_META } from '@/lib/block-utils';
 import type { BlockType } from '@/types/blocks';
@@ -76,18 +76,19 @@ function ExpandedChanges({ changes }: { changes: HistoryChange[] }) {
   );
 }
 
-export default function HistoryView({ data, tagPath, slug, isHomepage }: { data: HistoryData; tagPath: string; slug: string; isHomepage?: boolean }) {
+export default function HistoryView({ data, tagPath, slug }: { data: HistoryData; tagPath: string; slug: string }) {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { sorted, headerProps } = useTableSort<RevisionData, keyof typeof REVISION_COMPARATORS>(data.revisions, { defaultKey: 'date', comparators: REVISION_COMPARATORS, defaultDirection: firstDirection });
 
-  const apiBase = isHomepage ? '/api/wiki' : `/api/wiki${pagePath(tagPath, slug)}`;
-  const viewPath = isHomepage ? '/' : pagePath(tagPath, slug);
+  const base = pageBase(tagPath, slug);
+  const isHomepage = !base;
+  const viewPath = base || '/';
   // A deleted page's own address is gone, so Back goes to its category.
   const backPath = data.deleted ? `/${tagPath}` : viewPath;
   // Confirm, POST, report: `wiki-formant/react`. A failure shows above the table.
-  const { restore, busyId, error: restoreError } = useRevisionRestore<string>(restoreViaPost(`${apiBase}/history`), {
+  const { restore, busyId, error: restoreError } = useRevisionRestore<string>(restoreViaPost(`/api/wiki${base}/history`), {
     onRestored: () => router.push(viewPath),
   });
 
