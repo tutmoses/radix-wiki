@@ -3,9 +3,9 @@
   "configurations": [
     {
       "name": "next-dev",
-      "runtimeExecutable": "/Users/libertant/.nvm/versions/node/v25.1.0/bin/npx",
+      "runtimeExecutable": "/Users/libertant/.nvm/versions/node/v26.14.0/bin/npx",
       "env": {
-        "PATH": "/Users/libertant/.nvm/versions/node/v25.1.0/bin:/usr/bin:/bin"
+        "PATH": "/Users/libertant/.nvm/versions/node/v26.14.0/bin:/usr/bin:/bin"
       },
       "runtimeArgs": [
         "next",
