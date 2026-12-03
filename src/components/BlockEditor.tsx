@@ -4,8 +4,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { EditorContent, ToolbarButton, UrlPromptField, WikiToolbar, uploadImageTo, useUrlPrompt, useWikiEditor, type WikiToolbarProps } from 'wiki-formant/editor';
-import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
 import {
   BannerFields, BlockEditor as FormantBlockEditor, Choice, CodeTabsFields, ColumnsFields, Field, InfoboxFields, LimitField, LinkGridFields,
   EventsFields, ListFields, LocationsFields, ReferencesFields, StatsFields, TestimonialFields, type BlockEditorKit, type BlockMeta, type BlockSchema, type ChoiceProps, type FieldProps, type PageOption,
