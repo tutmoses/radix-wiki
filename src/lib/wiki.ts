@@ -6,7 +6,7 @@ import { wikiStore, type ListSort, type WikiPageRow, type WikiRevisionRow } from
 import { withChanges } from 'wiki-formant/history';
 import { HttpError } from 'wiki-formant/http';
 import { cacheTagHeaders } from 'wiki-formant/http';
-import { searchWiki, type WikiRow } from 'wiki-formant/wiki-tools';
+import type { WikiRow } from 'wiki-formant/wiki-tools';
 import { blocksToMarkdown } from '@/lib/markdown';
 import { prisma } from '@/lib/prisma/client';
 import { pagePath, pageUrl } from '@/lib/utils';
@@ -393,11 +393,8 @@ export const WIKI_READ = {
   // The page's own resolver, so a live list reads over MCP as on the page and its twin.
   resolve: resolveBlockData,
   metadata: listingMetadata,
+  noun: 'the Radix Wiki',
 };
-
-/** A ranked page of search results: the rows `search_wiki` and `GET /api/wiki?q=` both return. */
-export const searchPages = (query: string, { tagPath, page, size }: { tagPath?: string | null; page: number; size: number }) =>
-  searchWiki(WIKI_READ, query, { tagPath: tagPath ?? undefined, page, size });
 
 export type PageSummary = WikiRow;
 

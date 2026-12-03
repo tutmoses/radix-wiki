@@ -62,13 +62,10 @@ type McpToolSpec = {
 const ideasOptions = (key: string) =>
   (getMetadataKeys(['ideas']).find(k => k.key === key)?.options ?? []).map(o => categoryLabel(o));
 
-const NOUN = 'the Radix Wiki';
-
 export const TOOLS: McpToolSpec[] = [
   ...wikiReadTools({
     ...WIKI_READ,
     tree: TAG_TREE,
-    noun: NOUN,
     corpusTitle: 'Radix Wiki — Full Content',
     onSearch: (request, query, results) => trackSearch(request.headers, query, results, MCP_SURFACE),
     label: node => categoryLabel(node.name),
@@ -275,7 +272,7 @@ export const TOOLS: McpToolSpec[] = [
       examples: ['Add a diagram to a wiki page', 'Set a banner image on a page'],
     },
   },
-  feedbackTool(trackFeedback, NOUN),
+  feedbackTool(trackFeedback, WIKI_READ.noun),
 ];
 
 /** A tool's arguments, which the OpenAPI spec reuses as the body of the REST write the tool forwards to. */

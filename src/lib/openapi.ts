@@ -52,11 +52,13 @@ const page = {
 const paginated = {
   type: 'object',
   properties: {
-    items: { type: 'array', items: { $ref: '#/components/schemas/Page' } },
+    pages: { type: 'array', items: { $ref: '#/components/schemas/Page' } },
     total: { type: 'integer' },
     page: { type: 'integer' },
     pageSize: { type: 'integer' },
     totalPages: { type: 'integer' },
+    hasMore: { type: 'boolean' },
+    nextPage: { type: 'integer', description: 'Absent on the last page' },
   },
 };
 

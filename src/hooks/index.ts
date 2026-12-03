@@ -188,7 +188,7 @@ export const useStore = create<AppStore>()((set, get) => ({
   fetchNotifications: async () => {
     const attempt = ++notificationsAttempt;
     try {
-      const res = await fetch('/api/notifications?pageSize=20');
+      const res = await fetch('/api/notifications');
       if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
       if (attempt === notificationsAttempt) set({ notifications: { status: 'loaded', items: data.items, unread: data.unreadCount } });

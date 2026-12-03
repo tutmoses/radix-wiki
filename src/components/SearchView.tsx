@@ -45,8 +45,8 @@ export default function SearchView({ query: initialQuery }: { query: string }) {
       if (!res.ok) throw new Error(res.statusText);
       const data = await res.json();
       if (id !== requestId.current) return;
-      const items: PageSummary[] = data.items || [];
-      setResults({ kind: 'found', found: { q: trimmed, items, total: data.total ?? items.length } });
+      const items: PageSummary[] = data.pages;
+      setResults({ kind: 'found', found: { q: trimmed, items, total: data.total } });
     } catch (e) {
       if (id !== requestId.current) return;
       console.error('Search failed:', e);

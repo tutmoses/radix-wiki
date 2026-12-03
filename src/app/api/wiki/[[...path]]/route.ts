@@ -1,25 +1,25 @@
 // src/app/api/wiki/[[...path]]/route.ts
 
-import { NextRequest, NextResponse, after } from 'next/server';
+import { NextRequest, after } from 'next/server';
 import { prisma } from '@/lib/prisma/client';
 import { pageUrl, pagePath } from '@/lib/utils';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { SITE_URL, WIKI_LICENSE } from '@/lib/site';
 import { findTagByPath, tagLabel, isValidTagPath, isAuthorOnlyPath, isLockedPage, canEditAuthorOnlyPage, deleteRight, getMetadataKeys } from '@/lib/tags';
 import { checkBalance, balanceRefusal } from '@/lib/radix/balance';
-import { parsePagination, paginatedResponse } from 'wiki-formant/pagination';
-import { requireAuth, cachedJson, tagged, CACHE, overBudget, IP_LIMITS, type RouteContext } from '@/lib/api';
-import { clientKey } from 'wiki-formant/rate-limit';
+import { listEnvelope, parsePagination } from 'wiki-formant/pagination';
+import { requireAuth, cachedJson, tagged, CACHE, IP_LIMITS, type RouteContext } from '@/lib/api';
 import { toListing } from 'wiki-formant/store';
+import { searchResponse } from 'wiki-formant/wiki-tools';
 import { isReservedSlug, parsePath } from '@/lib/path';
-import { store, toWikiPage, withAuthor, withAuthors, deletePage, findDeletion, restoreRevision, searchPages, resolveBlockData, loadPageHistory, getCategoryPages, revalidatePage, pageTag, routeTags, CORPUS_TAG, type StoredRow } from '@/lib/wiki';
+import { store, toWikiPage, withAuthor, withAuthors, deletePage, findDeletion, restoreRevision, resolveBlockData, loadPageHistory, getCategoryPages, revalidatePage, pageTag, routeTags, CORPUS_TAG, WIKI_READ, type StoredRow } from '@/lib/wiki';
 import { blockIssues, validateBlocks } from '@/lib/block-utils';
 import { describeBlockIssues } from 'wiki-formant/validation';
 import { pageToMarkdown } from '@/lib/markdown';
 import { markdownDocument } from 'wiki-formant/markdown';
 import type { AuthSession, WikiPageInput, PageMetadata, NotificationType } from '@/types';
 import { trackSearch } from '@/lib/track';
-import { VARY_ACCEPT, corpusEtag, markdownHeaders, notModified, teachingNotFound, wantsMarkdown, json, errors, handleRoute } from 'wiki-formant/http';
+import { VARY_ACCEPT, markdownResponse, teachingNotFound, wantsMarkdown, json, errors, handleRoute } from 'wiki-formant/http';
 
 type PathParams = { path?: string[] };
 
@@ -30,16 +30,8 @@ type PathParams = { path?: string[] };
  */
 const LISTING = { ...CACHE.short, ...routeTags(CORPUS_TAG) };
 
-/**
- * A markdown twin's headers and, when the client's copy is current, the 304
- * to answer with instead. The 304 carries the headers the 200 would, as RFC
- * 9110 requires.
- */
-function twinHeaders(request: NextRequest, etagParts: Parameters<typeof corpusEtag>[0], lastModified: string | undefined, tag: string) {
-  const etag = corpusEtag(etagParts);
-  const headers = markdownHeaders(lastModified, { etag, noindex: true, extra: { ...CACHE.medium, ...VARY_ACCEPT, ...routeTags(tag) } });
-  return { headers, unchanged: notModified(request, etag, lastModified ?? null, headers) };
-}
+/** A markdown twin's own edge window, and the tag a save expires. */
+const twinHeaders = (tag: string) => ({ ...CACHE.medium, ...routeTags(tag) });
 
 const LOCKED_VERB = { edit: 'edited', restore: 'modified' } as const;
 
@@ -108,8 +100,12 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
         return cachedJson(rows.map(r => ({ id: r.id, title: r.title, detail: r.tagPath || 'Homepage' })), LISTING);
       }
 
+      // The plain twin of MCP `search_wiki`. The edge cache in front holds a
+      // repeated query for 30s, so it is counted once in that window.
+      const found = await searchResponse(request, WIKI_READ, { limit: IP_LIMITS.search, track: trackSearch, headers: LISTING });
+      if (found) return found;
+
       const { page, pageSize } = parsePagination(searchParams);
-      const q = searchParams.get('q')?.trim() || '';
       const tagPath = searchParams.get('tagPath');
       const sort = searchParams.get('sort') || 'updatedAt';
 
@@ -118,21 +114,6 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       // wiki, and the answer to that is article space.
       const where = { siteId: '', tagPath: tagPath ?? { notIn: store.hidden } };
 
-      if (q) {
-        const capped = overBudget(clientKey('wiki-search', request.headers), IP_LIMITS.search);
-        if (capped) return capped;
-        // The GET-only twin of MCP search_wiki: identical ranking (titles ahead
-        // of body prose) and row-identical results, because both call `searchPages`.
-        const { items, total } = await searchPages(q, { tagPath, page, size: pageSize });
-        // The only place a reader's own question is countable. `cachedJson`
-        // below puts a 30s edge cache in front of this, so a repeated query
-        // inside that window fires once — which is the debounce this wants
-        // anyway, not a gap in the measurement. A miss under a tagPath says
-        // the section lacks it, not the wiki, so it is not counted.
-        if (total || !tagPath) trackSearch(request.headers, q, total, 'wiki');
-        return cachedJson(paginatedResponse(items, total, page, pageSize), LISTING);
-      }
-
       // A path's pages by title are its category listing: the store's own query,
       // which reads numbers as numbers (guide 10 after guide 9).
       if (sort === 'title' && tagPath !== null) {
@@ -140,7 +121,7 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
           store.list(tagPath, { sort: 'title', limit: pageSize, offset: (page - 1) * pageSize }),
           prisma.wikiPage.count({ where: { siteId: '', tagPath, slug: { not: '' } } }),
         ]);
-        return cachedJson(paginatedResponse(await withAuthors(items), total, page, pageSize), LISTING);
+        return cachedJson(listEnvelope(await withAuthors(items), total, page, pageSize), LISTING);
       }
 
       const orderBy = sort === 'title' ? { title: 'asc' as const } : { updatedAt: 'desc' as const };
@@ -151,7 +132,7 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       ]);
       const pages = await withAuthors(rows.map(r => ({ ...toListing(r), metadata: (r.metadata ?? {}) as Record<string, unknown> })));
 
-      return cachedJson(paginatedResponse(pages, total, page, pageSize), LISTING);
+      return cachedJson(listEnvelope(pages, total, page, pageSize), LISTING);
     }
 
     if (parsed.type === 'invalid') return errors.notFound('Invalid path');
@@ -200,9 +181,6 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
         const at = new Date(p.updatedAt);
         return !d || at > d ? at : d;
       }, null);
-      const { headers, unchanged } = twinHeaders(request, [parsed.tagPath, pages.length, updated], updated?.toUTCString(), pageTag(parsed.tagPath));
-      if (unchanged) return unchanged;
-
       const link = (title: string, url: string) => `- [${title.replace(/[[\]]/g, '\\$&')}](${url})`;
       const body = [
         tag?.description,
@@ -210,9 +188,10 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
         pages.length && `## Pages\n\n${pages.map(p => link(p.title, pageUrl(p.tagPath, p.slug))).join('\n')}`,
       ].filter(Boolean).join('\n\n');
       const title = tagLabel(parsed.tagPath.split('/'));
-      return new NextResponse(
-        markdownDocument({ title, url: `${SITE_URL}/${parsed.tagPath}`, updated, license: WIKI_LICENSE }, body),
-        { headers },
+      return markdownResponse(
+        request,
+        { seed: [parsed.tagPath, pages.length, updated], updated, headers: twinHeaders(pageTag(parsed.tagPath)) },
+        () => markdownDocument({ title, url: `${SITE_URL}/${parsed.tagPath}`, updated, license: WIKI_LICENSE }, body),
       );
     }
 
@@ -226,24 +205,18 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
     // two formats by Accept, so both answers carry `Vary: Accept`, or a shared
     // cache hands one client the other's.
     if (mdSuffix || wantsMarkdown(request)) {
-      // `wiki-formant/http`, shared with the other twins. The TTL is passed
-      // through rather than taken from the helper's default: this wiki caches
-      // its twins for 60s where caper and acuiq2 cache theirs for an hour.
-      //
-      // The validator is the page's own revision, so a recrawl of an unchanged
-      // page costs a 304 instead of a block resolve and a markdown render. The
-      // twin is the most recrawled URL a page has.
-      const { headers, unchanged } = twinHeaders(request, [page.tagPath, page.slug, page.version, page.updatedAt], page.updatedAt.toUTCString(), pageTag(page.tagPath, page.slug));
-      if (unchanged) return unchanged;
-      const md = pageToMarkdown({
-        title: page.title,
-        url: pageUrl(page.tagPath, page.slug),
-        content: await resolveBlockData(page.content ?? []),
-        version: page.version,
-        updatedAt: page.updatedAt,
-        lastVerifiedAt: page.lastVerifiedAt,
-      });
-      return new NextResponse(md, { headers });
+      return markdownResponse(
+        request,
+        { seed: [page.tagPath, page.slug, page.version, page.updatedAt], updated: page.updatedAt, headers: twinHeaders(pageTag(page.tagPath, page.slug)) },
+        async () => pageToMarkdown({
+          title: page.title,
+          url: pageUrl(page.tagPath, page.slug),
+          content: await resolveBlockData(page.content ?? []),
+          version: page.version,
+          updatedAt: page.updatedAt,
+          lastVerifiedAt: page.lastVerifiedAt,
+        }),
+      );
     }
 
     return cachedJson(page, { ...CACHE.short, ...VARY_ACCEPT, ...routeTags(pageTag(page.tagPath, page.slug)), 'Last-Modified': page.updatedAt.toUTCString() });

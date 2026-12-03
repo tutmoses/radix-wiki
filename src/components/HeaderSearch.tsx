@@ -26,7 +26,7 @@ const searchRow = (page: PageSummary, query: string) => (
 async function searchPages(q: string, signal: AbortSignal): Promise<PageSummary[]> {
   const res = await fetch(`/api/wiki?${new URLSearchParams({ q, pageSize: '5' })}`, { signal });
   if (!res.ok) throw new Error(res.statusText || `Failed (${res.status})`);
-  return (await res.json()).items || [];
+  return (await res.json()).pages;
 }
 
 /**
