@@ -128,10 +128,6 @@ Pages live under tag paths. `get_categories` returns the tree, and
 minimum $XRD balance, which is read and never spent; the `create_page` and
 `edit_page` descriptions give the amount for each path.
 
-## Points System
-
-Contributions earn points, which rank contributors at `/leaderboard`; the weights are in [llms.txt](https://radix.wiki/llms.txt).
-
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

@@ -174,7 +174,7 @@ export const TOOLS: McpToolSpec[] = [
     name: 'create_page',
     title: 'Create a page',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Create a new Radix Wiki page. Requires a ROLA bearer token; see ${SITE_URL}/AGENTS.md for the challenge-sign-verify flow. Call get_categories first for a valid tagPath. Needs a wallet holding at least ${xrdGates('create')}, a balance check that spends nothing. Earns contribution points.`,
+    description: `Create a new Radix Wiki page. Requires a ROLA bearer token; see ${SITE_URL}/AGENTS.md for the challenge-sign-verify flow. Call get_categories first for a valid tagPath. Needs a wallet holding at least ${xrdGates('create')}, a balance check that spends nothing.`,
     auth: 'rola',
     inputSchema: {
       type: 'object',
@@ -202,7 +202,7 @@ export const TOOLS: McpToolSpec[] = [
     name: 'edit_page',
     title: 'Edit a page',
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    description: `Edit an existing Radix Wiki page. Requires a ROLA bearer token; see ${SITE_URL}/AGENTS.md. Read the page with get_page and \`blocks: true\`, send the full revised block array, and pass its \`version\` as baseVersion: an edit made after someone else's is refused rather than written over it, so read again and reapply. The version bump, block-level diff, and revision entry are computed server-side. Needs a wallet holding at least ${xrdGates('edit')}. Locked and author-only pages are rejected. Earns contribution points.`,
+    description: `Edit an existing Radix Wiki page. Requires a ROLA bearer token; see ${SITE_URL}/AGENTS.md. Read the page with get_page and \`blocks: true\`, send the full revised block array, and pass its \`version\` as baseVersion: an edit made after someone else's is refused rather than written over it, so read again and reapply. The version bump, block-level diff, and revision entry are computed server-side. Needs a wallet holding at least ${xrdGates('edit')}. Locked and author-only pages are rejected.`,
     auth: 'rola',
     inputSchema: {
       type: 'object',
