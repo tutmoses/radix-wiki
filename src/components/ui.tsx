@@ -11,8 +11,8 @@ type ButtonSize = 'sm' | 'md' | 'lg';
 
 const btnStyles: Record<ButtonVariant, string> = {
   primary: 'btn-primary',
-  secondary: 'bg-surface-2 border-border hover:brightness-110',
-  ghost: 'hover:bg-surface-2',
+  secondary: 'btn-secondary',
+  ghost: 'btn-ghost',
 };
 const btnSizes: Record<ButtonSize, string> = { sm: 'px-3 py-1.5', md: '', lg: 'px-6 py-3' };
 

@@ -136,7 +136,7 @@ export default function HistoryView({ data, tagPath, slug }: { data: HistoryData
                 );
                 return (
                   <Fragment key={rev.id}>
-                    <tr className={cn('border-t border-border-muted hover:bg-surface-1/50', isCurrent && 'bg-accent/5', i === 0 && '[&>td]:rounded-none')}>
+                    <tr className={cn('history-row', isCurrent && 'bg-accent/5', i === 0 && '[&>td]:rounded-none')}>
                       <td className="history-cell">
                         <span className="font-mono font-medium">v{rev.version}</span>
                         {isCurrent && <Badge variant="default" className="badge-sm ml-2">current</Badge>}

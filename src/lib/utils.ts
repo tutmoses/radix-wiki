@@ -1,8 +1,6 @@
 // src/lib/utils.ts
 
 import type { CSSProperties } from 'react';
-import { type ClassValue, clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { openingText } from 'wiki-formant/text';
 import { describe } from 'wiki-formant/metadata';
 import { hashStr, seededRandom } from 'wiki-formant/seeded';
@@ -11,9 +9,8 @@ import { ROOT_ADDRESS } from '@/lib/static-pages';
 import { conflictOf, type ReloadReason } from 'wiki-formant/save';
 import { SIGN_IN_UNAVAILABLE } from 'wiki-formant/http';
 
-export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs));
-}
+/** Class names joined, the falsy ones dropped. A component's own look is a class in the components layer, so a caller's utility wins over it. */
+export const cn = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 
 /**
  * A declared label as prose — "Blog" from "✍️ Blog", "In Progress" from

@@ -373,6 +373,8 @@
   .icon-btn { display: inline-flex; cursor: pointer; align-items: center; justify-content: center; border-radius: var(--radius); padding: 0.5rem; transition: var(--transition-colors); &:hover { background-color: var(--color-surface-2); } }
   .icon-btn-remove { color: var(--color-text-muted); &:hover { color: var(--color-error); } }
   /* <Button>'s spinner while it is loading. */
+  .btn-secondary { background-color: var(--color-surface-2); border-color: var(--color-border); &:hover { filter: brightness(1.1); } }
+  .btn-ghost:hover { background-color: var(--color-surface-2); }
   .btn-spinner { height: 1rem; width: 1rem; color: currentcolor; }
   .input { width: 100%; border-radius: var(--radius); border: 1px solid var(--color-border); background-color: var(--color-surface-0); padding: 0.5rem 1rem; transition: all var(--default-transition-duration) var(--default-transition-timing-function); &::placeholder { color: var(--color-text-muted); opacity: 0.6; } &:focus { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-muted); outline-style: none; } }
   .input-ghost { width: 100%; border-width: 0; border-style: solid; background-color: transparent; outline-style: none; &::placeholder { color: var(--color-text-muted); opacity: 0.6; } }
@@ -714,6 +716,7 @@
 
   /* ===== HISTORY / DIFF ===== */
   /* A phone shows three of the table's columns, on a narrower gutter. */
+  .history-row { border-top: 1px solid var(--color-border-muted); &:hover { background-color: color-mix(in oklab, var(--color-surface-1) 50%, transparent); } }
   .history-cell { padding: 0.5rem; @media (width >= 40rem) { padding-inline: 0.75rem; } }
   .history-col-version { width: 5rem; @media (width >= 40rem) { width: 6rem; } }
   .history-col-date { width: 7rem; @media (width >= 40rem) { width: 9rem; } }
