@@ -98,7 +98,7 @@ export const TAG_HIERARCHY: TagNode[] = [
     description: 'Build on Radix — tutorials, guides, design patterns, and API references for Scrypto, transaction manifests, and the Radix stack.',
     children: [
       { name: 'Getting Started', slug: 'getting-started', description: 'Install Scrypto, write your first blueprint, and deploy to the network.' },
-      { name: 'Scrypto', slug: 'scrypto', mainArticle: 'contents/tech/core-protocols/scrypto-programming-language', seoTitle: 'Scrypto Developer Guides: Resources, Auth and Testing', description: 'Asset-oriented programming: resources, auth, testing, and design patterns.',
+      { name: 'Scrypto', slug: 'scrypto', mainArticle: 'contents/tech/core-protocols/scrypto-programming-language', seoTitle: 'Scrypto Developer Guides: Resources, Auth and Testing', description: 'Scrypto is Radix’s Rust SDK for writing smart contracts. Tokens and NFTs are resources a contract holds in vaults, rather than balances it records in a table. These guides cover resources, authorization, testing and design patterns.',
         metadataKeys: [
           { key: 'patternType', label: 'Pattern Type:', type: 'text' },
           { key: 'concepts', label: 'Concepts:', type: 'text' },
