@@ -56,6 +56,6 @@
     "radix-studio": "file:../radix-studio",
     "tailwindcss": "^4.2.2",
     "tsx": "^4.19.0",
-    "typescript": "^5.9.0"
+    "typescript": "^6.0.3"
   }
 }
