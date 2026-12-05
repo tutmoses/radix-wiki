@@ -124,11 +124,6 @@
   --shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.25);
   --rail-top: 4rem;
   --editor-bar-height: 3.5rem;
-  /* The reading measure, a ceiling on prose outside an article (a link grid's
-     descriptions); an article's prose fills its column up to the infobox.
-     `ch` is the advance of the digit zero, not an average character: in Inter
-     it is 1.26x wider, so 63ch renders about 80 characters. */
-  --measure: 63ch;
   --scrollbar-thumb: var(--color-border);
   --scrollbar-thumb-hover: var(--color-text-muted);
 }
