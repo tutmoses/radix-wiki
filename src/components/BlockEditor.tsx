@@ -44,7 +44,7 @@ const TOOLBAR_ICONS = {
 const TOOLBAR_CLASSES = { toolbar: 'toolbar', button: 'toolbar-btn', pressed: 'toolbar-btn-on', divider: 'toolbar-divider', tableButton: 'toolbar-btn text-xs', danger: 'hover:text-error' };
 const PROMPT_CLASSES = { row: 'row', input: 'input', apply: 'btn btn-primary', cancel: 'btn' };
 
-function RichTextEditor({ value, onChange, placeholder = 'Write content...' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+export function RichTextEditor({ value, onChange, placeholder = 'Write content...' }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   // This wiki's own nodes, built from its class names and icons. Memoised
   // because a fresh array would tear the editor down and lose the selection.
   // The tick-box list is this wiki's: an Ideas card's ticked items are its progress.

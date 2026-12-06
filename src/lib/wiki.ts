@@ -253,7 +253,7 @@ export const getPageRef = cached('getPageRef',
   path => [pageTag(path)],
 );
 
-export const getIdeasPages = cached('getIdeasBoard',
+export const getIdeasPages = cached('getIdeasBoard-v2',
   async (tagPath: string): Promise<IdeasPage[]> => {
     // Content is read only to count each card's tick-boxes; the board gets the count.
     const pages = await prisma.wikiPage.findMany({
@@ -261,11 +261,16 @@ export const getIdeasPages = cached('getIdeasBoard',
       orderBy: { updatedAt: 'desc' },
     });
     const rows = await withAuthors(pages.map(p => ({ ...p, metadata: asMeta(p.metadata), snippet: '' })));
+    const replies = rows.length
+      ? await prisma.comment.groupBy({ by: ['pageId'], where: { pageId: { in: rows.map(p => p.id) } }, _count: true })
+      : [];
+    const replyCount = new Map(replies.map(r => [r.pageId, r._count]));
     return rows.map(p => ({
       ...p,
       content: null,
       version: '',
       progress: checklistProgress(p.content),
+      replyCount: replyCount.get(p.id) ?? 0,
     }));
   },
   tagPath => [pageTag(tagPath)],
@@ -310,7 +315,7 @@ export const getPageHistory = cached('getPageHistory', loadPageHistory, (tagPath
 
 /**
  * Deletes a page, keeping it and its revisions in `deleted_pages` so its
- * history can still restore it. Its notifications go; its room's lines stay,
+ * history can still restore it. Its notifications go; its comments stay,
  * keyed to the page id a restore brings back.
  */
 export async function deletePage(page: { id: string }, deletedBy: string | null) {

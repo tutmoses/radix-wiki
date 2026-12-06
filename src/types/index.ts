@@ -56,11 +56,27 @@ import type { Progress } from '@/lib/checklist';
 export type IdeasPage = WikiPage & {
   /** The card's tick-box items, counted; null for a card with none. */
   progress: Progress | null;
+  /** Comments under the card. */
+  replyCount: number;
+};
+
+/** A comment as `/api/comments` answers it: its HTML, who wrote it, and who liked it. */
+export type WikiComment = {
+  id: string;
+  pageId: string;
+  /** The comment it answers; null for one that answers the card, or whose parent was deleted. */
+  parentId: string | null;
+  content: string;
+  author: WikiAuthor;
+  /** The ids of the accounts that liked it. */
+  likes: string[];
+  createdAt: string;
+  updatedAt: string;
 };
 
 
 /** What a notification reports. The column is a plain string, so a row can still carry another value. */
-export type NotificationType = 'page_edited';
+export type NotificationType = 'page_edited' | 'comment_on_page' | 'comment_reply';
 
 export type WikiNotification = Omit<Notification, 'type'> & {
   type: NotificationType;

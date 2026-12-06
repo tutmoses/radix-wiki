@@ -47,6 +47,9 @@ const HistoryView = dynamic(() => import('@/components/HistoryView'), {
 
 export { HistoryView };
 
+// An Ideas card's replies, read in the browser: the card itself stays cached.
+const Discussion = dynamic(() => import('@/components/Discussion').then(m => m.Discussion), { ssr: false, loading: () => <div className="h-32 skeleton" /> });
+
 // ========== PAGE META (foot line) ==========
 // The page's provenance line. The revision count is text: the History link
 // beside the breadcrumb is the way in. Its own component, so the clock it reads
@@ -406,6 +409,8 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
   // reads article → the pages in it → provenance.
   const tail = (
     <>
+      {/* An Ideas card's replies follow it, as a forum topic's do. */}
+      {isWithin(page.tagPath, 'ideas') && <Discussion pageId={page.id} />}
       {/* The heading *is* the link: it names what these pages have in common and
           opens the filtered category holding the rest. */}
       <SeeAlso

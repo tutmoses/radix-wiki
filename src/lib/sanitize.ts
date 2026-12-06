@@ -27,7 +27,7 @@ const YOUTUBE_ATTRS = [
 ];
 
 /** One stored HTML fragment, cleaned. Text without a tag passes untouched. */
-const sanitizeHtml = createHtmlSanitizer({
+export const sanitizeHtml = createHtmlSanitizer({
   iframeHosts: EMBED_HOSTS,
   // `image` is the infographic kit's logo (`brand-assets/kit.mjs`), always a
   // data: PNG and held to that scheme below, so it can never fetch.

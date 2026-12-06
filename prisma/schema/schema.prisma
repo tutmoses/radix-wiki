@@ -19,6 +19,8 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at")
   
   passkeys            UserPasskey[]
+  comments            Comment[]
+  commentLikes        CommentLike[]
   notifications       Notification[] @relation("notifications")
   actedNotifications  Notification[] @relation("actedNotifications")
 
@@ -37,6 +39,41 @@ model UserPasskey {
 
   @@index([userId])
   @@map("user_passkeys")
+}
+
+/// A reply under an Ideas card. Flat, as a forum topic reads: `parentId` names
+/// the comment it answers, and a deleted one leaves its answers standing.
+model Comment {
+  id        String    @id @default(cuid())
+  /// A "WikiPage" id, without a relation: the shipped WikiPage model cannot carry
+  /// the back-relation. A deleted page keeps its comments for a restore.
+  pageId    String    @map("page_id")
+  parentId  String?   @map("parent_id")
+  parent    Comment?  @relation("Replies", fields: [parentId], references: [id], onDelete: SetNull)
+  replies   Comment[] @relation("Replies")
+  /// HTML from the page editor's rich text, sanitised on write.
+  content   String
+  authorId  String    @map("author_id")
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes     CommentLike[]
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([pageId, createdAt])
+  @@index([authorId])
+  @@map("comments")
+}
+
+model CommentLike {
+  commentId String   @map("comment_id")
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([commentId, userId])
+  @@index([userId])
+  @@map("comment_likes")
 }
 
 model Session {

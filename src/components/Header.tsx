@@ -26,6 +26,8 @@ function notificationText(n: WikiNotification): string {
   const title = n.page?.title ?? '';
   switch (n.type) {
     case 'page_edited': return `${actor} edited "${title}"`;
+    case 'comment_on_page': return `${actor} commented on "${title}"`;
+    case 'comment_reply': return `${actor} replied to you on "${title}"`;
     // A row written by another deploy can carry a type this one does not know.
     default: return `New activity from ${actor} on "${title}"`;
   }

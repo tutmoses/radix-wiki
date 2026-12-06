@@ -671,6 +671,7 @@
   .ideas-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--font-weight-medium); }
   .ideas-row-badges { display: flex; align-items: center; gap: 0.375rem; }
   .ideas-row-meta { display: flex; flex-shrink: 0; align-items: center; gap: 1rem; font-size: var(--text-sm); line-height: var(--text-sm--line-height); color: var(--color-text-muted); }
+  .ideas-row-replies { display: flex; align-items: center; gap: 0.25rem; }
   .ideas-row-activity { color: var(--color-text-muted); }
 
   /* ===== BOARD / IDEAS PIPELINE ===== */
@@ -685,19 +686,22 @@
   .board-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-text-muted); }
   .board-card-title { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: var(--font-weight-medium); color: var(--color-text); }
   /*
-   * Owner and progress bar, each in its own column so a missing one leaves the
-   * other in place. A card too narrow for both puts the bar on its own line above
-   * the owner. A margin, not a gap, so an absent owner leaves no indent.
+   * Owner, progress bar, reply count, each in its own column so a missing one
+   * leaves the others in place. A card too narrow for all three puts the bar on
+   * its own line above the owner and the count. Margins, not gaps, so an absent
+   * owner leaves no indent.
    */
   .board-card-progress {
     display: grid; align-items: center; row-gap: 0.375rem;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     & > .board-card-owner { grid-column: 1; margin-right: 0.75rem; min-width: 0; & > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
     & > .card-progress { grid-column: 2; min-width: 0; }
+    & > .board-card-replies { grid-column: 3; margin-left: 0.75rem; }
     @container (width < 14rem) {
-      grid-template-columns: minmax(0, 1fr);
-      & > .card-progress { grid-column: 1; grid-row: 1; }
+      grid-template-columns: minmax(0, 1fr) auto;
+      & > .card-progress { grid-column: 1 / -1; grid-row: 1; }
       & > .board-card-owner { margin-right: 0; }
+      & > .board-card-replies { grid-column: 2; }
     }
   }
   .board-card-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.75rem; row-gap: 0.25rem; &:empty { display: none; } }
@@ -877,6 +881,22 @@
   .rss-card-meta { margin-bottom: 0.5rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-text-muted); }
   .rss-card-source { font-weight: var(--font-weight-medium); color: var(--color-success); }
   .rss-card-desc { font-size: 13px; line-height: var(--leading-relaxed); color: var(--color-text-muted); }
+
+  /* ===== COMMENTS ===== */
+  /* An Ideas card's replies, as a forum topic lays them out: the avatar in its
+     own column, then the name, who it answers and when, the post, its actions. */
+  .comment-list { display: flex; flex-direction: column; }
+  .comment { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; border-top: 1px solid var(--color-border-muted); padding-block: 1rem; scroll-margin-top: 5rem; &:first-child { border-top-width: 0; padding-top: 0; } &:target { background-color: var(--color-accent-muted); } }
+  .comment-main { display: flex; min-width: 0; flex-direction: column; gap: 0.5rem; }
+  .comment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: var(--text-small); }
+  .comment-reply-to { display: inline-flex; align-items: center; gap: 0.25rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-text-muted); text-decoration-line: none; &:is(a):hover { color: var(--color-accent); } }
+  .comment-when { margin-left: auto; display: inline-flex; align-items: center; gap: 0.375rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-text-muted); }
+  .comment-actions { display: flex; flex-direction: row-reverse; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+  .comment-action { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: var(--radius); padding: 0.25rem 0.5rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-text-muted); &:hover:not(:disabled) { background-color: var(--color-surface-2); color: var(--color-text); } &:disabled { cursor: default; } }
+  .comment-action-danger:hover:not(:disabled) { color: var(--color-error); }
+  .comment-liked, .comment-liked:hover:not(:disabled) { color: var(--color-error); }
+  .comment-signin { border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 1rem; text-align: center; color: var(--color-text-muted); }
+  .comment-composer { border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 0.75rem; }
 
   /* ===== NOTIFICATIONS ===== */
   .notification-menu { width: 20rem; }
