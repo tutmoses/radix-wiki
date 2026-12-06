@@ -25,8 +25,8 @@ function TickerItem({ item }: { item: NewsItem }) {
  * twice and slides left by one copy, so the loop has no seam; the second copy is
  * for the eye only. The loop's time follows its text, so every list passes at
  * one pace. Site chrome rather than a section of the page it runs on, so its
- * label is no heading; the homepage, where the news is stored, passes the id
- * its `#latest-news` links land on.
+ * label is no heading but a link to /news, where every item stands in full; the
+ * homepage, where the news is stored, passes the id its `#latest-news` links land on.
  */
 export function NewsTicker({ items, id }: { items: NewsItem[]; id?: string }) {
   if (!items.length) return null;
@@ -38,7 +38,7 @@ export function NewsTicker({ items, id }: { items: NewsItem[]; id?: string }) {
   );
   return (
     <aside id={id} className="news-ticker" aria-label="Latest News">
-      <span className="news-ticker-label" aria-hidden>Latest News:</span>
+      <Link href="/news" className="news-ticker-label">Latest News:</Link>
       <div className="news-ticker-view">
         <div className="news-ticker-track" style={{ animationDuration: `${seconds}s` }}>
           {copy(false)}

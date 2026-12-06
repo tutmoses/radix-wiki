@@ -30,15 +30,21 @@ function newsItem(html: string): NewsItem {
 
 /**
  * A homepage's blocks as its news and everything else. The news block holds a
- * pinned list, a dated list after it, and a closing paragraph.
+ * pinned list, a dated list after it, and a closing paragraph; `section` is
+ * that block in full without its heading, which /news draws whole.
  */
-export function splitNews(content: Block[]): { items: NewsItem[]; closing?: NewsItem; blocks: Block[] } {
+export function splitNews(content: Block[]): { items: NewsItem[]; closing?: NewsItem; section?: Block; blocks: Block[] } {
   const block = content.find(b => b.type === 'content' && HEADING.test(b.text || ''));
   if (block?.type !== 'content') return { items: [], blocks: content };
   const section = (block.text || '').replace(HEADING, '');
   const items = [...section.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(m => newsItem(m[1] ?? ''));
   const closing = section.replace(/<ul[\s\S]*?<\/ul>/g, '').match(/<p[^>]*>([\s\S]*?)<\/p>/)?.[1];
-  return { items, ...(closing && { closing: newsItem(closing) }), blocks: content.filter(b => b !== block) };
+  return {
+    items,
+    ...(closing && { closing: newsItem(closing) }),
+    section: { ...block, text: section },
+    blocks: content.filter(b => b !== block),
+  };
 }
 
 /** An item's first sentence, which is its headline, without the full stop a headline does not take. */
