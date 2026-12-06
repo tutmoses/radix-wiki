@@ -129,7 +129,6 @@
 }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes news-ticker { to { transform: translateX(-50%); } }
 
 @layer base {
   /* No `scroll-behavior: smooth`: a page opened at #anchor would animate toward
@@ -841,8 +840,7 @@
   .news-ticker { display: flex; height: 2.25rem; align-items: center; overflow: hidden; border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); font-size: var(--text-small); }
   .news-ticker-label { display: flex; flex-shrink: 0; align-items: center; align-self: stretch; background-color: var(--color-accent-muted); padding-inline: 0.75rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-wide); color: var(--color-accent); text-transform: uppercase; text-decoration-line: none; transition: var(--transition-colors); &:hover { background-color: var(--color-accent); color: var(--color-text-inverted); } }
   .news-ticker-view { min-width: 0; flex: 1; overflow: hidden; mask-image: linear-gradient(to right, transparent, black 1rem, black calc(100% - 2rem), transparent); }
-  .news-ticker-track { display: flex; width: max-content; animation: news-ticker linear infinite; }
-  .news-ticker:is(:hover, :focus-within) .news-ticker-track { animation-play-state: paused; }
+  .news-ticker-track { display: flex; width: max-content; will-change: transform; }
   .news-ticker-list { margin: 0; display: flex; flex-shrink: 0; list-style-type: none; padding: 0; white-space: nowrap; }
   /* Each item takes the next of the palette's five tones, on its dot and its label. */
   .news-ticker-item {
@@ -858,7 +856,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .news-ticker-view { overflow-x: auto; }
-    .news-ticker-track { animation: none; }
+    .news-ticker-track { transform: none !important; }
     .news-ticker-list[aria-hidden] { display: none; }
   }
 
