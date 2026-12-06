@@ -721,29 +721,6 @@
   .revision-changes-panel { border-top: 1px solid; border-color: var(--color-border-muted); background-color: var(--color-surface-0); padding: 0.75rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
   .revision-change[data-action='modified'] .revision-change-action { color: var(--color-warning); }
 
-  /* An Ideas card. A phone reads facts, Deliverables, then the rest; from 768px
-     of its column, as an article's infobox splits, the Deliverables and the facts
-     stand side by side on top of the rest. */
-  :has(> .card-layout) { container-type: inline-size; }
-  .card-layout {
-    display: grid; gap: 1.5rem;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "facts" "deliverables" "rest";
-    > * { min-width: 0; }
-  }
-  .card-top { display: contents; }
-  .card-deliverables { grid-area: deliverables; min-width: 0; }
-  .card-rest { grid-area: rest; min-width: 0; }
-  .card-facts { grid-area: facts; min-width: 0; }
-  @container (min-width: 768px) {
-    .card-layout { grid-template-areas: none; > * { grid-area: auto; } }
-    .card-top {
-      display: grid; align-items: flex-start; gap: 1.5rem;
-      grid-template-columns: minmax(0, 1fr) var(--infobox-width);
-      > * { grid-area: auto; }
-    }
-  }
-
   /* Infobox sidebar */
   .infobox-heading { margin-top: 0; border-bottom-width: 0; border-bottom-style: solid; font-size: var(--text-small); font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-wide); color: var(--color-text-muted); text-transform: uppercase; }
 

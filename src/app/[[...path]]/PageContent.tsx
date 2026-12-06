@@ -34,7 +34,6 @@ import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
 import type { WikiPage } from '@/types';
-import type { Block } from '@/types/blocks';
 
 const LazyPageEditor = dynamic(() => import('./PageEditor'), {
   ssr: false,
@@ -385,30 +384,6 @@ type RelatedPage = Pick<WikiPage, 'id' | 'title' | 'slug' | 'tagPath' | 'bannerI
 export type RelatedPages = { pages: RelatedPage[]; sharedFacet: SharedFacet | null };
 
 // ========== PAGE VIEW (Read-only) ==========
-/**
- * An Ideas card: its Deliverables, its room and its facts side by side, then
- * the rest of the card. On a phone the facts lead, then the Deliverables, the
- * room and the rest.
- */
-function CardLayout({ page, blocks, series, nowMs, children }: { page: WikiPage; blocks: Block[]; series: PageRef | null; nowMs: number; children: ReactNode }) {
-  const [deliverables, rest] = splitCard(blocks);
-  return (
-    <div className="card-layout">
-      <div className="card-top">
-        <div className="card-deliverables stack"><BlockRenderer content={[deliverables]} /></div>
-        <div className="card-facts">
-          <InfoboxSidebar block={{ id: '__infobox__', type: 'infobox', blocks: [] }} title={page.title} metadata={page.metadata} tagPath={page.tagPath} series={series}>
-            <CardProgress progress={checklistProgress(page.content)} long />
-            {isOverdue(page.metadata ?? {}, nowMs) && <span className="text-error text-small">Past its target date</span>}
-            <ClaimRoles page={page} />
-          </InfoboxSidebar>
-        </div>
-      </div>
-      <div className="card-rest stack"><BlockRenderer content={rest} />{children}</div>
-    </div>
-  );
-}
-
 function PageViewContent({ page, related, series, news, sections, listing, nowMs }: { page: WikiPage; related: RelatedPages; series: PageRef | null; news: NewsItem[]; sections?: ReactNode; listing?: ReactNode; nowMs: number }) {
   const { isAuthenticated } = useAuth();
   const blocks = page.content ?? [];
@@ -426,7 +401,6 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
   );
   const mainBlocks = [...(fresh ? [fresh] : []), ...blocks.filter(b => b.type !== 'infobox')];
   const viewPath = pagePath(page.tagPath, page.slug);
-  const isCard = isWithin(page.tagPath, 'ideas');
 
   // Everything after the prose. On a hub it moves below the listing, so the page
   // reads article → the pages in it → provenance.
@@ -472,11 +446,19 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
         <h1 id={slugifyHeading(page.title)} className="m-0!">{page.title}</h1>
       </Banner>
       <NewsTicker items={news} />
-      {isCard ? <CardLayout page={page} blocks={mainBlocks} series={series} nowMs={nowMs}>{tail}</CardLayout>
-      : showInfobox ? (
+      {showInfobox ? (
         <div className="page-with-infobox">
           {main}
-          <InfoboxSidebar block={infobox ?? { id: '__infobox__', type: 'infobox', blocks: [] }} title={page.title} metadata={page.metadata} tagPath={page.tagPath} series={series} />
+          <InfoboxSidebar block={infobox ?? { id: '__infobox__', type: 'infobox', blocks: [] }} title={page.title} metadata={page.metadata} tagPath={page.tagPath} series={series}>
+            {/* An Ideas card's progress, deadline and roles, under its facts. */}
+            {isWithin(page.tagPath, 'ideas') && (
+              <>
+                <CardProgress progress={checklistProgress(page.content)} long />
+                {isOverdue(page.metadata ?? {}, nowMs) && <span className="text-error text-small">Past its target date</span>}
+                <ClaimRoles page={page} />
+              </>
+            )}
+          </InfoboxSidebar>
         </div>
       ) : main}
       {/* Full width, not nested in the article column: a card grid and a facet
@@ -484,29 +466,6 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
       {listing && <>{listing}<div className="stack">{tail}</div></>}
     </article>
   );
-}
-
-/**
- * An Ideas card's Deliverables, from their heading to the next, lifted out of
- * the first content block; the card without them. A card with none still
- * shows the section, empty.
- */
-function splitCard(blocks: Block[]): [Block, Block[]] {
-  const none: Block = { id: '__deliverables__', type: 'content', text: '<h2>Deliverables</h2><p>None yet.</p>' };
-  const at = blocks.findIndex(b => b.type === 'content');
-  const block = blocks[at];
-  if (!block || block.type !== 'content') return [none, blocks];
-  const html = block.text ?? '';
-  // The heading may already carry its permalink anchor, so it is matched by its first word.
-  const start = html.search(/<h2[^>]*>\s*Deliverables\b/);
-  if (start < 0) return [none, blocks];
-  const end = html.indexOf('<h2', start + 3);
-  const stop = end < 0 ? html.length : end;
-  const text = html.slice(0, start) + html.slice(stop);
-  return [
-    { ...block, id: `${block.id}:deliverables`, text: html.slice(start, stop) },
-    [...blocks.slice(0, at), ...(text.trim() ? [{ ...block, text }] : []), ...blocks.slice(at + 1)],
-  ];
 }
 
 // ========== PAGE VIEW WRAPPER ==========
