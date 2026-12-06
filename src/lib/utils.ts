@@ -26,7 +26,7 @@ export const cn = (...names: (string | false | null | undefined)[]) => names.fil
 export const categoryLabel = (name?: string): string =>
   (name ?? '').replace(/^[^\p{Lu}\p{Ll}\p{Nd}]+/u, '').trim();
 
-/** A wallet address cut to its ends. */
+/** A wallet address cut to its ends. Empty for an account with no wallet, which signs in with a passkey. */
 export function shortenAddress(address: string | null | undefined, chars: number = 6): string {
   if (!address) return '';
   return address.length <= chars * 2 ? address : `${address.slice(0, chars)}...${address.slice(-chars)}`;
@@ -56,7 +56,7 @@ export const sendJson = (url: string, method: 'POST' | 'PUT' | 'PATCH', body: un
   fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 /**
- * What a sign-in step answered: its data, a refusal of the proof (a
+ * What a sign-in step answered: its data, a refusal of the proof or passkey (a
  * fresh challenge, signed again, is the next move), or an outage, where nothing
  * was judged and the same attempt later is the next move. A request that never
  * reached the wiki, a 5xx and a 429 are outages, never refusals.

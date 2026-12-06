@@ -378,6 +378,9 @@
   /* The header's and the page tools' menus are wiki-formant's `Menu`, a native popover drawn by
      base.css's `.menu`; these only set a menu's width, never its `display`,
      which would show a closed popover. */
+  /* The sign-in menu: two ways in, then the form that makes a passkey account. */
+  .signin-menu { width: 18rem; }
+  .signin-new { margin-top: 0.25rem; display: flex; flex-direction: column; gap: 0.5rem; border-top: 1px solid; border-color: var(--color-border-muted); padding: 0.75rem; }
 
   /* ===== BADGES ===== */
   .badge { background-color: var(--color-surface-2); padding: 0.125rem 0.5rem; font-size: var(--text-small); font-weight: var(--font-weight-medium); color: var(--color-text-muted); }

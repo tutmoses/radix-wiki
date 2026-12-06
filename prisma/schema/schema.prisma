@@ -10,17 +10,33 @@ datasource db {
 
 model User {
   id              String    @id @default(cuid())
-  radixAddress    String    @unique @map("radix_address")
+  /// Null for an account that signs in with a passkey and has connected no wallet.
+  radixAddress    String?   @unique @map("radix_address")
   personaAddress  String?   @map("persona_address")
   displayName     String?   @map("display_name")
   avatarUrl       String?   @map("avatar_url")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
   
+  passkeys            UserPasskey[]
   notifications       Notification[] @relation("notifications")
   actedNotifications  Notification[] @relation("actedNotifications")
 
   @@map("users")
+}
+
+/// A passkey a user signs in with. `Passkey` is the admin door's (passkey.prisma).
+model UserPasskey {
+  id         String   @id // the credential id, base64url
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey  Bytes    @map("public_key")
+  counter    Int
+  transports String[]
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("user_passkeys")
 }
 
 model Session {

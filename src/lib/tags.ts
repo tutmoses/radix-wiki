@@ -152,7 +152,8 @@ export const TAG_HIERARCHY: TagNode[] = [
       { key: 'deputy', label: 'Deputy:', type: 'user' },
       { key: 'target', label: 'Target:', type: 'date' },
     ],
-    xrd: { create: 10_000, edit: 10_000 },
+    // No $XRD bar: anyone signed in, a passkey account with no wallet included, works the board.
+    xrd: { create: 0, edit: 0 },
   },
   {
     name: '⚖️ Policy',

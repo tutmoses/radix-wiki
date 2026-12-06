@@ -4,7 +4,8 @@
 // `wiki-formant/rola`, shared with caper. What is this wiki's own is the
 // session: a `Session` row behind a seven-day cookie, so signing out revokes
 // the token (signing out everywhere, every token the user holds), and the same
-// token taken as a Bearer header by agents.
+// token taken as a Bearer header by agents. A passkey (`@/lib/passkey`) opens
+// the same session, with no address in it until its user connects a wallet.
 
 import { cookies } from 'next/headers';
 import { bearerToken, createRola, sessionSecret, signSession, verifySession } from 'wiki-formant/rola';
@@ -15,7 +16,8 @@ export type { SignedChallenge } from 'wiki-formant/rola';
 
 export interface AuthSession {
   userId: string;
-  radixAddress: string;
+  /** Unset for an account that signs in with a passkey and has connected no wallet. */
+  radixAddress?: string;
   personaAddress?: string;
   displayName?: string;
   expiresAt: Date;
@@ -55,12 +57,12 @@ async function verifyToken(token: string): Promise<AuthSession | null> {
 }
 
 /** The user a session is opened for: a `User` row, as far as the token carries it. */
-type SessionUser = { id: string; radixAddress: string; personaAddress: string | null; displayName: string | null };
+type SessionUser = { id: string; radixAddress: string | null; personaAddress: string | null; displayName: string | null };
 
 export async function createSession(user: SessionUser): Promise<{ token: string; expiresAt: Date }> {
   const claims: SessionClaims = {
     userId: user.id,
-    radixAddress: user.radixAddress,
+    radixAddress: user.radixAddress ?? undefined,
     personaAddress: user.personaAddress ?? undefined,
     displayName: user.displayName ?? undefined,
   };
