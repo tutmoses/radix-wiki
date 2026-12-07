@@ -27,4 +27,4 @@ export const BRAND = {
   logo: () => `<image href="${LOGO_URI}" x="48" y="40" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`,
 };
 
-export const { C, MONO, t, wrap, paras, card, sectionLabel, numChip, arrowR, frame, figureBlock, renderPngs } = kit(BRAND);
+export const { C, MONO, t, wrap, paras, card, sectionLabel, numChip, arrowR, statMini, frame, figureBlock, renderPngs } = kit(BRAND);

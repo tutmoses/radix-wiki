@@ -2,7 +2,7 @@
 // Only the durable NN-* builders and their org-chart-specific helpers live here.
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
-import { BRAND, C, MONO, t, paras, card, sectionLabel, numChip, arrowR, frame, renderPngs } from './kit.mjs';
+import { BRAND, C, MONO, t, paras, card, sectionLabel, numChip, arrowR, statMini, frame, renderPngs } from './kit.mjs';
 
 const ASSETS = dirname(fileURLToPath(import.meta.url));
 
@@ -162,7 +162,7 @@ function radixOrgChart() {
   const fdX = 202, fdW = 214, fdY = 212, topH = 92, fdCx = fdX + fdW / 2; // 309
   b += node(fdX, fdY, fdW, topH, {
     titleLines: ['Radix Foundation'],
-    descLines: ['UK company (2019) and', 'Jersey foundation (2024)'],
+    descLines: ['UK company (2019) and', 'Jersey company (2024)'],
     accent: C.getaway, fill: C.gTint, chipCol: C.getaway, tag: 'NOT-FOR-PROFIT',
   });
   const rwX = 488, rwW = 224; // right-aligned to R
@@ -552,6 +552,62 @@ function badgeProofAuth() {
   return { W, H, title: 'Badge, Proof, Auth Zone', tag: 'AUTHORIZATION', note: 'docs.radixdlt.com · auth, using proofs · radixdlt-scrypto auth_module.rs', body: b };
 }
 
+// ======================= Where the Token Company's Money Went ================
+// Totals from the audited accounts of Radix Tokens (Jersey) Limited (JFSC 132555)
+// for 2021 (from 16 October 2020), 2022 and 2023, in US dollars: related-party
+// notes (RDX Works, Metaverse (Radix), Cavendish Fiduciary), note 4 of 2023
+// (market-maker loans, connected-party loans) and the 2023 statement of financial
+// position. Sums: RDX Works services 2,622,439 + 11,012,265 + 11,617,347; code
+// and trademarks 14,868,284 (2021); market-maker impairment 7,924,458 at end 2023;
+// connected-party loans 1,463,181 at end 2023; Metaverse services 700,834 + 700,384;
+// Cavendish 538,236 + 325,589 + 293,757; realised crypto gains 23,054,859 +
+// 4,417,737 + 37,428,595; staking 4,019,900 + 2,962,712 + 660,391.
+function tokenCompanyFlows() {
+  const W = 760, L = 48, R = W - L, w = R - L;
+  let b = paras(L, 150, 'Radix Tokens (Jersey) issued $XRD and sold it to pay for the network. Its audited accounts for 2021 to 2023 show where the money went.', 93, { size: 14, lh: 21, fill: C.text2 });
+
+  b += sectionLabel(L, 222, 'CAME IN, 2021 TO 2023');
+  const half = (w - 12) / 2;
+  b += statMini(L, 236, half, 'GAINS ON SELLING CRYPTOCURRENCY', '$64.9m', C.xrd);
+  b += statMini(L + half + 12, 236, half, 'STAKING INCOME', '$7.6m', C.xrd);
+
+  b += sectionLabel(L, 330, 'WENT OUT, 2021 TO 2023');
+  const x0 = 360, maxW = 270, scale = maxW / 40.1, rowH = 56, y0 = 346;
+  const rows = [
+    { name: 'RDX Works', desc: 'Directors: Hughes and Ridyard', segs: [
+      { v: 14.9, label: 'CODE 14.9', col: C.getaway }, { v: 25.3, label: 'SERVICES 25.3', col: C.getaway, dim: true }], total: '$40.1m' },
+    { name: 'Market makers', desc: '$XRD loans written down', segs: [{ v: 7.9, col: C.jupiter }], total: '$7.9m' },
+    { name: 'Group companies', desc: 'Lent, still owed at end of 2023', segs: [{ v: 1.5, col: C.xrd }], total: '$1.5m' },
+    { name: 'Metaverse (Radix) Ltd', desc: 'Services, 2022 and 2023', segs: [{ v: 1.4, col: C.xrd }], total: '$1.4m' },
+    { name: 'Cavendish Fiduciary', desc: 'Corporate and professional services', segs: [{ v: 1.2, col: C.xrd }], total: '$1.2m' },
+  ];
+  rows.forEach((r, i) => {
+    const y = y0 + i * rowH;
+    b += t(L, y + 22, r.name, { size: 15, w: 700, fill: C.text });
+    b += t(L, y + 42, r.desc, { size: 14, w: 400, fill: C.muted });
+    let x = x0;
+    for (const s of r.segs) {
+      const bw = s.v * scale;
+      b += `<rect x="${x}" y="${y + 14}" width="${bw}" height="24" rx="3" fill="${s.col}"${s.dim ? ' fill-opacity="0.62"' : ''}/>`;
+      if (s.label) b += t(x + 8, y + 30, s.label, { size: 11, w: 700, fill: C.bg, font: MONO, ls: '0.04em' });
+      x += bw + 2;
+    }
+    b += t(x + 8, y + 31, r.total, { size: 15, w: 700, fill: C.text, font: MONO });
+  });
+
+  const ly = y0 + rows.length * rowH + 30;
+  b += sectionLabel(L, ly, 'LEFT AT 31 DECEMBER 2023');
+  const third = (w - 24) / 3;
+  b += statMini(L, ly + 14, third, 'CASH', '$4.1m');
+  b += statMini(L + third + 12, ly + 14, third, 'OTHER CRYPTOCURRENCY', '$6.6m');
+  b += statMini(L + 2 * (third + 12), ly + 14, third, 'OWED TO CREDITORS', '$6.5m', C.jupiter);
+
+  const ny = ly + 14 + 54 + 32;
+  b += paras(L, ny, 'Only named payees are shown, not staff and other running costs. The accounts carry $XRD from the original token issue at no cost, so the unsold treasury $XRD does not appear in these totals.', 100, { size: 12, lh: 16, fill: C.muted });
+  const H = ny + 16 + 72;
+  return { W, H, title: 'Where the Money Went', tag: 'RADIX TOKENS (JERSEY)', note: 'Audited accounts of Radix Tokens (Jersey) Ltd, 2021 to 2023 · JFSC registry', body: b };
+}
+
 // ============================ render ========================================
 // scripts/seed-infographics.mjs embeds these through `svgOf`, so the page carries what this file draws.
 export const GRAPHICS = [
@@ -565,6 +621,7 @@ export const GRAPHICS = [
   { file: '08-hyperscale-leg-local', build: hyperscaleLegLocal },
   { file: '09-manifest-anatomy', build: manifestAnatomy },
   { file: '10-badge-proof-auth', build: badgeProofAuth },
+  { file: '11-token-company-flows', build: tokenCompanyFlows },
 ];
 
 /** The finished SVG of one graphic, with the dimensions `renderPngs` takes. */

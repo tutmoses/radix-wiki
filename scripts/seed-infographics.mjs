@@ -43,6 +43,9 @@ const SPECS = [
     },
   },
   ...[
+    { file: '11-token-company-flows', marker: 'token-company-flows', heading: 'Where the Money Went',
+      tagPath: 'ecosystem', slug: 'radix-foundation', after: "<h2>What do the token company's accounts show?</h2>",
+      caption: 'Totals from the audited accounts of Radix Tokens (Jersey), 2021 to 2023: what the company made, which named payees it paid or lost money to, and what was left at the end of 2023.' },
     { file: '09-manifest-anatomy', marker: 'manifest-anatomy', heading: 'Anatomy of a Manifest',
       tagPath: 'developers/transactions', slug: '01-manifest-language', after: '<h2>Common Patterns</h2>',
       caption: 'The Simple Token Transfer above, instruction by instruction: the fee is locked, then the tokens move from vault to worktop to bucket to vault.' },
