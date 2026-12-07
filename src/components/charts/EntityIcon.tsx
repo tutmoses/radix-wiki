@@ -10,7 +10,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
-export function EntityIcon({ src, name, large }: { src?: string; name: string; large?: boolean }) {
+export function EntityIcon({ src, name, large }: { src: string | undefined; name: string; large?: boolean }) {
   const [failed, setFailed] = useState(false);
   // An image that failed before hydration fired its error event before React listened,
   // so the element is checked as it attaches.

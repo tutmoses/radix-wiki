@@ -89,7 +89,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const parsed = parsePath(path);
 
   // Token detail — derive unique metadata from on-chain data
-  if (parsed.type === 'token-detail' && parsed.tokenAddress) {
+  if (parsed.type === 'token-detail') {
     if (!await isListedToken(parsed.tokenAddress)) notFound();
     const token = await getTokenDetail(parsed.tokenAddress);
     if (!token) notFound();
@@ -360,9 +360,9 @@ function homepageLd(page: WikiPage | null, news: NewsItem[]) {
 }
 
 /** `items` are the category's pages, or — for a container that holds none — its sections. */
-function categoryLd(name: string, url: string, items: ({ title: string; tagPath: string; slug: string } | { name: string; href: string })[], description?: string) {
+function categoryLd(name: string, url: string, items: ({ title: string; tagPath: string; slug: string } | { name: string; href: string })[], description: string | undefined) {
   return collectionLd({
-    name, url, description, isPartOf: SITE_REFS.website, max: 50,
+    name, url, ...(description && { description }), isPartOf: SITE_REFS.website, max: 50,
     items: items.map(item => ('href' in item
       ? { name: item.name, url: `${SITE_URL}${item.href}` }
       : { name: item.title, url: pageUrl(item.tagPath, item.slug) })),
@@ -430,7 +430,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   if (parsed.type === 'charts') return <ChartsOverview />;
   if (parsed.type === 'charts-validators') return <ValidatorsView />;
   if (parsed.type === 'charts-tokens') return <TokensView />;
-  if (parsed.type === 'token-detail' && parsed.tokenAddress) {
+  if (parsed.type === 'token-detail') {
     if (!await isListedToken(parsed.tokenAddress)) notFound();
     const wikiPage = await getPageByAsset(parsed.tokenAddress);
     return <TokenDetailView address={parsed.tokenAddress} wikiPage={wikiPage} />;

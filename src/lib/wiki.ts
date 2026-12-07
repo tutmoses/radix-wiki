@@ -409,7 +409,7 @@ const getRecentPages = cached('getRecentPages',
   // A block that names a path gets that path, hidden or not. One that names
   // none is asking "what changed on the wiki", and the answer to that is
   // article space.
-  async (tagPath: string | undefined, limit: number) => withAuthors(await store.recent({ tagPath, limit })),
+  async (tagPath: string | undefined, limit: number) => withAuthors(await store.recent({ limit, ...(tagPath !== undefined && { tagPath }) })),
   tagPath => [pageTag(tagPath ?? '')],
 );
 
@@ -418,7 +418,7 @@ const getPagesByIds = cached('getPagesByIds', async (ids: string[]) => withAutho
 // A failed read throws past the cache, so it is never stored as an empty feed:
 // the block is left unresolved and the reader's browser fetches it instead.
 const getFeedItems = cached('getFeedItems',
-  async (url: string, limit: number): Promise<any[]> => {
+  async (url: string, limit: number): Promise<NonNullable<RssFeedBlock['resolvedItems']>> => {
     const res = await fetch(url, { headers: { 'User-Agent': 'radix-wiki' } });
     if (!res.ok) throw new Error(`Feed ${url} answered ${res.status}`);
     const json = await res.json();
@@ -450,11 +450,9 @@ export async function resolveBlockData(blocks: Block[]): Promise<Block[]> {
   const feeds = leaves.filter((b): b is RssFeedBlock => b.type === 'rssFeed');
   if (!lists.length && !feeds.length) return blocks;
 
-  const [listResults, feedResults] = await Promise.all([
-    Promise.all(lists.map(listPages)),
-    Promise.all(feeds.map(b => getFeedItems(b.url, b.limit || 20).catch(() => undefined))),
+  await Promise.all([
+    ...lists.map(async b => { b.items = await listPages(b); }),
+    ...feeds.map(b => getFeedItems(b.url, b.limit || 20).then(items => { b.resolvedItems = items; }, () => {})),
   ]);
-  lists.forEach((b, i) => { b.items = listResults[i]; });
-  feeds.forEach((b, i) => { b.resolvedItems = feedResults[i]; });
   return blocks;
 }

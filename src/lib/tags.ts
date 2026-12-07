@@ -209,7 +209,7 @@ interface TagPathContext {
   isAuthorOnly: boolean;
   sort: SortOrder;
   /** Inherited down the trail — the topic an article says it is part of. */
-  mainArticle?: string;
+  mainArticle?: string | undefined;
   xrdRequirements: NonNullable<TagNode['xrd']>;
   metadataKeys: MetadataKeyDefinition[];
 }

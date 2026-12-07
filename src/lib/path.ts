@@ -15,13 +15,10 @@ type Suffix = typeof SUFFIXES[number];
  */
 export const isReservedSlug = (tagPath: string, slug: string): boolean => reservedIn(TREE, tagPath, slug, SUFFIXES);
 
-interface ParsedPath {
-  type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'search' | 'news' | 'maintenance' | 'stats' | 'charts' | 'charts-validators' | 'charts-tokens' | 'token-detail' | 'invalid';
-  tagPath: string;
-  slug: string;
-  suffix: Suffix | null;
-  tokenAddress?: string;
-}
+type ParsedPath = { tagPath: string; slug: string; suffix: Suffix | null } & (
+  | { type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'search' | 'news' | 'maintenance' | 'stats' | 'charts' | 'charts-validators' | 'charts-tokens' | 'invalid' }
+  | { type: 'token-detail'; tokenAddress: string }
+);
 
 /**
  * The wiki half is `wiki-formant/tree`'s `parseWikiPath`; what stays here is
@@ -39,13 +36,12 @@ export function parsePath(segments: string[] = [], mode: 'client' | 'api' = 'cli
   // Static pages, including the two-segment /charts pair — one lookup over the
   // same table that gives each of them its metadata and its sitemap row.
   const staticType = STATIC_PATH_TYPES.get(segments.join('/'));
-  if (staticType) return { ...base, type: staticType as ParsedPath['type'] };
+  if (staticType) return { ...base, type: staticType as Exclude<ParsedPath['type'], 'token-detail'> };
 
   // A token address is the only other thing under /charts; nothing else is.
   if (segments[0] === 'charts') {
-    if (segments.length === 3 && segments[1] === 'tokens' && segments[2]!.startsWith('resource_')) {
-      return { ...base, type: 'token-detail', tokenAddress: segments[2] };
-    }
+    const [, tokens, address] = segments;
+    if (segments.length === 3 && tokens === 'tokens' && address?.startsWith('resource_')) return { ...base, type: 'token-detail', tokenAddress: address };
     return { ...base, type: 'invalid' };
   }
 

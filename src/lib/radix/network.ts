@@ -17,7 +17,7 @@ export interface LedgerStatus {
   stateVersion: number;
   network: string;
   /** Timestamp of the last round the network agreed. Dates a halt to the second. */
-  lastRoundAt?: string;
+  lastRoundAt?: string | undefined;
 }
 
 /** `/status/gateway-status` alone: no state reads, so it survives a halted network. */

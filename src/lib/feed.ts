@@ -102,7 +102,7 @@ export function feedItem(
     url: pageUrl('blog', p.slug),
     description,
     date: p.date,
-    image: cardUrl(CARD, { title: p.title, description, tagPath: 'blog', banner: (p.metadata as { banner?: string } | null)?.banner }),
+    image: cardUrl(CARD, { title: p.title, description, tagPath: 'blog', banner: (p.metadata as { banner?: string } | null)?.banner ?? null }),
     html: blocksToFeedHtml(p.content),
     ...over,
   };

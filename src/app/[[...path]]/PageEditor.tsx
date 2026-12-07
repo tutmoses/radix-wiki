@@ -319,13 +319,13 @@ type Fields = { title: string; content: Block[]; bannerImage: string | null; met
 const CARD_STARTER = '<p></p><h2>Deliverables</h2><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p></p></li></ul>';
 
 // What the form opens on, and what it is compared against to know it is dirty.
-function initialFields(page: WikiPage | undefined, tagPath: string, slug: string): Fields {
+function initialFields(page: WikiPage | null, tagPath: string, slug: string): Fields {
   return page
     ? {
         title: page.title,
         content: page.content ?? [],
         bannerImage: page.bannerImage || null,
-        metadata: (page.metadata as PageMetadata) || {},
+        metadata: page.metadata,
         slug: { kind: 'typed', value: page.slug },
         editorIds: page.editorIds,
       }
@@ -333,7 +333,7 @@ function initialFields(page: WikiPage | undefined, tagPath: string, slug: string
 }
 
 /** Keyed by its page where it is rendered, so it opens on `page` once and never resyncs. */
-export default function PageEditor({ page, tagPath, slug }: { page?: WikiPage; tagPath: string; slug: string }) {
+export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | null; tagPath: string; slug: string }) {
   const router = useRouter();
   const { user } = useAuth();
   const isCreating = !page;

@@ -6,7 +6,7 @@
  * claim about the token, and a failed read makes none.
  */
 export type Price =
-  | { kind: 'priced'; usd: number; change24h?: number }
+  | { kind: 'priced'; usd: number; change24h?: number | undefined }
   | { kind: 'unpriced' }
   | { kind: 'unread' };
 

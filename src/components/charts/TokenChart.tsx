@@ -29,10 +29,11 @@ export function TokenChart({ resourceAddress, defaultTimeframe = '30d', height =
       return Number.isFinite(n) ? n : undefined;
     };
     return json.t.flatMap((time, i) => {
-      const value = at(json.c, i);
-      return value === undefined ? [] : [{ time, value, open: at(json.o, i), high: at(json.h, i), low: at(json.l, i), volume: at(json.v, i) }];
+      const [value, open, high, low, volume] = [json.c, json.o, json.h, json.l, json.v].map(c => at(c, i));
+      if (value === undefined) return [];
+      return [{ time, value, ...(open !== undefined && { open }), ...(high !== undefined && { high }), ...(low !== undefined && { low }), ...(volume !== undefined && { volume }) }];
     });
   }, [resourceAddress]);
 
-  return <TimeChart series={load} label="Price in USD" range={defaultTimeframe} format={formatChartPrice} height={height} markers={markers} />;
+  return <TimeChart series={load} label="Price in USD" range={defaultTimeframe} format={formatChartPrice} height={height} {...(markers && { markers })} />;
 }

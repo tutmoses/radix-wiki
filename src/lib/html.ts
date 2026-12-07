@@ -28,7 +28,7 @@ export function processHtml(html: string, citedRefs?: Set<number>, used?: Set<st
 
   // `slugifyHeading` is passed rather than defaulted because it is the rule this
   // wiki's published anchors were minted under, and an id is a URL.
-  return articleHtml(prepared, { slug: slugifyHeading, used, links: { selfHost: SELF_HOST, citedRefs } });
+  return articleHtml(prepared, { slug: slugifyHeading, ...(used && { used }), links: { selfHost: SELF_HOST, ...(citedRefs && { citedRefs }) } });
 }
 
 /**

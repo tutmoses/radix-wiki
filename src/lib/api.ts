@@ -81,6 +81,6 @@ export function tagged(res: Response, tags: string | readonly string[]): Respons
   return res;
 }
 
-export function cachedJson<T>(data: T, headers: Record<string, string> = CACHE.short, status?: number) {
+export function cachedJson<T>(data: T, headers: Record<string, string> = CACHE.short, status = 200) {
   return json(data, { status, headers });
 }

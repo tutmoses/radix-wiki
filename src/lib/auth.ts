@@ -16,10 +16,10 @@ export type { SignedChallenge } from 'wiki-formant/rola';
 
 export interface AuthSession {
   userId: string;
-  /** Unset for an account that signs in with a passkey and has connected no wallet. */
-  radixAddress?: string;
-  personaAddress?: string;
-  displayName?: string;
+  /** Null for an account that signs in with a passkey and has connected no wallet. */
+  radixAddress: string | null;
+  personaAddress: string | null;
+  displayName: string | null;
   expiresAt: Date;
 }
 
@@ -47,11 +47,12 @@ async function verifyToken(token: string): Promise<AuthSession | null> {
     if (session) await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
     return null;
   }
+  // A claim the token was signed without reads as null, as its column does.
   return {
     userId: claims.userId,
-    radixAddress: claims.radixAddress,
-    personaAddress: claims.personaAddress,
-    displayName: claims.displayName,
+    radixAddress: claims.radixAddress ?? null,
+    personaAddress: claims.personaAddress ?? null,
+    displayName: claims.displayName ?? null,
     expiresAt: new Date(claims.exp! * 1000),
   };
 }
@@ -62,9 +63,9 @@ type SessionUser = { id: string; radixAddress: string | null; personaAddress: st
 export async function createSession(user: SessionUser): Promise<{ token: string; expiresAt: Date }> {
   const claims: SessionClaims = {
     userId: user.id,
-    radixAddress: user.radixAddress ?? undefined,
-    personaAddress: user.personaAddress ?? undefined,
-    displayName: user.displayName ?? undefined,
+    radixAddress: user.radixAddress,
+    personaAddress: user.personaAddress,
+    displayName: user.displayName,
   };
   const token = await signSession(claims, secret, SESSION_SEC);
   const expiresAt = new Date(Date.now() + SESSION_SEC * 1000);
@@ -80,12 +81,8 @@ export async function createSession(user: SessionUser): Promise<{ token: string;
 }
 
 /** A session as the session check and every sign-in answer it. */
-export const sessionJson = (user: SessionUser, expiresAt: Date) => ({
-  userId: user.id,
-  radixAddress: user.radixAddress,
-  personaAddress: user.personaAddress,
-  displayName: user.displayName,
-  expiresAt: expiresAt.toISOString(),
+export const sessionJson = ({ id, radixAddress, personaAddress, displayName }: SessionUser, expiresAt: Date) => ({
+  userId: id, radixAddress, personaAddress, displayName, expiresAt: expiresAt.toISOString(),
 });
 
 /** The cookie's session, else the request's Bearer token: agents send the same token as a header. */

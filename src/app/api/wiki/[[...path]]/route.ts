@@ -15,7 +15,7 @@ import { isReservedSlug, parsePath } from '@/lib/path';
 import { store, toWikiPage, withAuthor, withAuthors, deletePage, findDeletion, restoreRevision, resolveBlockData, loadPageHistory, getCategoryPages, revalidatePage, pageTag, routeTags, CORPUS_TAG, WIKI_READ, type StoredRow } from '@/lib/wiki';
 import { blockIssues, validateBlocks } from '@/lib/block-utils';
 import { describeBlockIssues } from 'wiki-formant/validation';
-import { pageToMarkdown } from '@/lib/markdown';
+import { blocksToMarkdown } from '@/lib/markdown';
 import { markdownDocument } from 'wiki-formant/markdown';
 import type { AuthSession, WikiPageInput, PageMetadata, NotificationType } from '@/types';
 import { trackSearch } from '@/lib/track';
@@ -56,7 +56,7 @@ const isFirstRevision = async (session: AuthSession) =>
 function storedMetadata(
   sent: PageMetadata | undefined,
   stored: Record<string, unknown>,
-  { banner, editors }: { banner?: string | null; editors?: string[] },
+  { banner, editors }: { banner: string | null | undefined; editors: string[] | undefined },
 ): Record<string, unknown> | undefined {
   if (sent === undefined && banner === undefined && editors === undefined) return undefined;
   const { banner: _b, editors: _e, ...rest } = (sent ?? stored) as Record<string, unknown>;
@@ -208,14 +208,11 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       return markdownResponse(
         request,
         { seed: [page.tagPath, page.slug, page.version, page.updatedAt], updated: page.updatedAt, headers: twinHeaders(pageTag(page.tagPath, page.slug)) },
-        async () => pageToMarkdown({
-          title: page.title,
-          url: pageUrl(page.tagPath, page.slug),
-          content: await resolveBlockData(page.content ?? []),
-          version: page.version,
-          updatedAt: page.updatedAt,
-          lastVerifiedAt: page.lastVerifiedAt,
-        }),
+        // `last_verified` is the freshness signal an agent actually needs, so it rides in the frontmatter.
+        async () => markdownDocument(
+          { title: page.title, url: pageUrl(page.tagPath, page.slug), updated: page.updatedAt, lastVerified: page.lastVerifiedAt, license: WIKI_LICENSE, extra: { version: page.version } },
+          blocksToMarkdown(await resolveBlockData(page.content ?? [])),
+        ),
       );
     }
 
@@ -273,7 +270,7 @@ export async function POST(request: NextRequest, context: RouteContext<PathParam
 
     const { page: row } = await store.save({
       tagPath, slug, title, content,
-      metadata: storedMetadata(metadata, {}, { banner: bannerImage ?? null }) ?? {},
+      metadata: storedMetadata(metadata, {}, { banner: bannerImage ?? null, editors: undefined }) ?? {},
       authorId: auth.session.userId,
     });
     const page = await withAuthor(row);
@@ -322,17 +319,23 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
     }
 
     const isAuthor = existing.authorId === auth.session.userId;
+    const nextMetadata = storedMetadata(metadata, existing.metadata, {
+      banner: bannerImage,
+      editors: isAuthor ? editorIds : undefined,
+    });
+    // The body is JSON, so a field it leaves out is absent, never undefined.
     const result = await store.save({
-      tagPath: existing.tagPath, slug: existing.slug, newSlug: slugUpdate,
-      title, content,
-      metadata: storedMetadata(metadata, existing.metadata, {
-        banner: bannerImage,
-        editors: isAuthor ? editorIds : undefined,
-      }),
-      authorId: auth.session.userId, message: revisionMessage,
+      tagPath: existing.tagPath, slug: existing.slug,
+      ...(slugUpdate && { newSlug: slugUpdate }),
+      ...(title !== undefined && { title }),
+      ...(content !== undefined && { content }),
+      ...(nextMetadata && { metadata: nextMetadata }),
+      authorId: auth.session.userId,
+      ...(revisionMessage !== undefined && { message: revisionMessage }),
       // The editor's word that the page's facts were checked against its
       // sources: it retires the freshness banner without an edit.
-      verified, baseVersion,
+      ...(verified !== undefined && { verified }),
+      ...(baseVersion !== undefined && { baseVersion }),
     });
     const page = await withAuthor(result.page);
 

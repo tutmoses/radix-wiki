@@ -9,7 +9,7 @@ export interface NewsItem {
   /** What follows the lead, as plain text. */
   text: string;
   /** The item's own page: the last wiki link it makes, else its first link out. */
-  href?: string;
+  href?: string | undefined;
 }
 
 /** The stored section's heading. The block that carries it is the news; the ticker's own heading takes the id. */

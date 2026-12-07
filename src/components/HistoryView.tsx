@@ -19,24 +19,11 @@ import { BLOCK_META } from '@/lib/block-utils';
 import type { BlockType } from '@/types/blocks';
 import type { HistoryChange } from 'wiki-formant/history';
 import type { ChangeType } from 'wiki-formant/versioning';
+import type { loadPageHistory } from '@/lib/wiki';
 
-interface RevisionData {
-  id: string;
-  title: string;
-  version: string;
-  changeType: ChangeType;
-  changes: HistoryChange[];
-  message?: string | null;
-  createdAt: Date;
-  author?: { id: string; displayName?: string | null; shortAddress: string; avatarUrl?: string | null };
-}
-
-type HistoryData = {
-  currentVersion: string;
-  revisions: RevisionData[];
-  /** A deleted page's: none of its revisions is current, so any of them brings it back. */
-  deleted?: { at: Date; by: RevisionData['author'] | null };
-};
+/** A deleted page's carries `deleted`: none of its revisions is current, so any of them brings it back. */
+type HistoryData = NonNullable<Awaited<ReturnType<typeof loadPageHistory>>>;
+type RevisionData = HistoryData['revisions'][number];
 
 const TYPE_BADGE: Record<string, { label: string; variant: 'danger' | 'warning' | 'secondary' }> = {
   major: { label: 'Major', variant: 'danger' },

@@ -9,13 +9,7 @@ import type { SignedChallenge, RadixAccount, RadixPersona } from '@/types';
 export async function GET() {
   return handleRoute(async () => {
     const session = await getSession();
-    return json(session && {
-      userId: session.userId,
-      radixAddress: session.radixAddress ?? null,
-      personaAddress: session.personaAddress ?? null,
-      displayName: session.displayName ?? null,
-      expiresAt: session.expiresAt.toISOString(),
-    });
+    return json(session && sessionJson({ id: session.userId, ...session }, session.expiresAt));
   }, 'Session check error');
 }
 
@@ -59,7 +53,7 @@ export async function POST(request: NextRequest) {
       const attached = current && !current.radixAddress
         ? await prisma.user.updateMany({
           where: { id: current.userId, radixAddress: null },
-          data: { radixAddress: address, personaAddress: persona?.identityAddress },
+          data: { radixAddress: address, personaAddress: persona?.identityAddress ?? null },
         })
         : null;
       if (current && attached?.count === 1) {
@@ -70,8 +64,8 @@ export async function POST(request: NextRequest) {
         user = await prisma.user.create({
           data: {
             radixAddress: address,
-            personaAddress: persona?.identityAddress,
-            displayName: persona?.label || account?.label,
+            personaAddress: persona?.identityAddress ?? null,
+            displayName: persona?.label || account?.label || null,
           },
         });
       }

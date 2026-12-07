@@ -103,7 +103,7 @@ function InfoTable({ title, rows }: { title: string; rows: Row[] }) {
 }
 
 /** The ledger's account of the resource, in the wiki's article infobox. */
-function TokenInfobox({ token, wikiPage }: { token: TokenDetail; wikiPage?: WikiPageRef | null }) {
+function TokenInfobox({ token, wikiPage }: { token: TokenDetail; wikiPage: WikiPageRef | null }) {
   return (
     <aside className="infobox stack">
       <InfoTable title="Resource" rows={known(
@@ -136,7 +136,7 @@ function TokenInfobox({ token, wikiPage }: { token: TokenDetail; wikiPage?: Wiki
   );
 }
 
-export default async function TokenDetailView({ address, wikiPage }: { address: string; wikiPage?: WikiPageRef | null }) {
+export default async function TokenDetailView({ address, wikiPage }: { address: string; wikiPage: WikiPageRef | null }) {
   const [token, holders, events] = await Promise.all([
     getTokenDetail(address),
     getTokenHolders(address).catch(() => null),

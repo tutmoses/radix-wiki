@@ -33,6 +33,7 @@ import { ArticleMeta, FacetBar, FacetSummary, RelatedPages as SeeAlso, SectionIn
 import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
+import type { CategorySection } from 'wiki-formant/category';
 import type { WikiPage } from '@/types';
 
 const LazyPageEditor = dynamic(() => import('./PageEditor'), {
@@ -81,8 +82,8 @@ export function Banner({ src, title, href = '/', actions, children }: { src?: st
     <PageBanner
       seed={href}
       className="banner-container"
-      style={src ? undefined : bannerPalette(href.slice(1))}
-      picture={src && <Image src={src} alt={title ? `${title} banner` : 'Page banner'} fill className="banner-image" sizes="100vw" priority />}
+      {...(!src && { style: bannerPalette(href.slice(1)) })}
+      picture={src ? <Image src={src} alt={title ? `${title} banner` : 'Page banner'} fill className="banner-image" sizes="100vw" priority /> : null}
     >
       {children && <div className="banner-overlay-left">{children}</div>}
       {actions}
@@ -96,13 +97,13 @@ const SORT_OPTIONS: { value: SortOrder; label: string; icon: typeof ArrowDownAZ 
   { value: 'recent', label: 'Recent', icon: RefreshCw },
 ];
 
-export function SortToggle({ sort, tagPath, filters = {}, letter }: { sort: SortOrder; tagPath: string; filters?: FacetFilters; letter?: string }) {
+export function SortToggle({ sort, tagPath, filters = {}, letter }: { sort: SortOrder; tagPath: string; filters?: FacetFilters; letter?: string | undefined }) {
   const router = useRouter();
   return (
     <div className="toggle-group-sm">
       {SORT_OPTIONS.map(o => (
         <button key={o.value} className={cn('toggle-option-sm', sort === o.value && 'bg-accent text-text-inverted')}
-          onClick={() => router.push(categoryHref(tagPath, { sort: o.value, filters, letter }))} title={o.label}><o.icon size={14} /></button>
+          onClick={() => router.push(categoryHref(tagPath, { sort: o.value, filters, ...(letter && { letter }) }))} title={o.label}><o.icon size={14} /></button>
       ))}
     </div>
   );
@@ -110,13 +111,6 @@ export function SortToggle({ sort, tagPath, filters = {}, letter }: { sort: Sort
 
 // ========== SECTION INDEX ==========
 interface PageRef { title: string; href: string }
-export interface SubcategorySummary {
-  name: string; href: string; description?: string;
-  /** Pages anywhere in this subcategory's subtree. */
-  total: number;
-  /** What its group lists: its first few articles, then its sections. */
-  links: (PageRef & { picture?: string | null })[];
-}
 
 /**
  * Feeds a category actually publishes, linked because browser auto-discovery is no
@@ -144,7 +138,7 @@ function SubscribeRow({ tagPath }: { tagPath: string }) {
   );
 }
 
-function CategoryHero({ description, mainArticle }: { description?: string; mainArticle: PageRef | null }) {
+function CategoryHero({ description, mainArticle }: { description: string | undefined; mainArticle: PageRef | null }) {
   if (!description && !mainArticle) return null;
   return (
     <div className="category-hero">
@@ -166,15 +160,12 @@ function CategoryHero({ description, mainArticle }: { description?: string; main
  */
 function ResultsBar({ name, tagPath, total, shown, sort, filters, letter, clearHref, hasRail, filtersOpen, onToggleFilters }: {
   name: string; tagPath: string; total: number; shown: number; sort: SortOrder;
-  filters: FacetFilters; letter?: string; clearHref?: string; hasRail: boolean; filtersOpen: boolean; onToggleFilters: () => void;
+  filters: FacetFilters; letter: string | undefined; clearHref: string | undefined; hasRail: boolean; filtersOpen: boolean; onToggleFilters: () => void;
 }) {
   const narrowed = Object.keys(filters).length + (letter ? 1 : 0);
   return (
     <div className="results-bar">
-      <FacetSummary
-        shown={shown} total={total} name={name} link={Link}
-        clearHref={clearHref}
-      />
+      <FacetSummary shown={shown} total={total} name={name} link={Link} {...(clearHref && { clearHref })} />
       <div className="row">
         {hasRail && (
           <button type="button" className={cn('filter-toggle', narrowed > 0 && 'filter-toggle-active')} onClick={onToggleFilters} aria-expanded={filtersOpen}>
@@ -215,8 +206,8 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
   return (
     <div className="stack">
       <RailHeadings headings={headings} />
-      <Banner src={page?.bannerImage} title="Homepage">
-        <PageActions className="justify-end" editHref={isAuthenticated ? '/edit' : undefined} historyHref="/history" />
+      <Banner src={page?.bannerImage ?? null} title="Homepage">
+        <PageActions className="justify-end" {...(isAuthenticated && { editHref: '/edit' })} historyHref="/history" />
         <h1 className="sr-only">Radix ($XRD) – The Radix DLT Crypto Wiki</h1>
       </Banner>
       <NewsTicker items={news} id="latest-news" />
@@ -248,7 +239,7 @@ export function NewPageControl({ tagPath, noun = 'Page' }: { tagPath: string; no
 function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filters, letters, letter, clearHref, heading }: {
   /** The category's name, as the results bar says it. */
   name: string; tagPath: string[]; pages: WikiPage[]; sort: SortOrder; total: number;
-  facetGroups: FacetControlGroup[]; filters: FacetFilters; letters: Control[]; letter?: string; clearHref?: string; heading?: ReactNode;
+  facetGroups: FacetControlGroup[]; filters: FacetFilters; letters: Control[]; letter: string | undefined; clearHref: string | undefined; heading: ReactNode;
 }) {
   const [showFilters, setShowFilters] = useState(false);
   const pathStr = tagPath.join('/');
@@ -312,10 +303,10 @@ function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filte
 // ========== CATEGORY VIEW ==========
 export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters, letters, letter, clearHref, subcategories, mainArticle, hub, news, nowMs }: {
   tagPath: string[]; pages: WikiPage[]; sort: SortOrder; total: number;
-  facetGroups: FacetControlGroup[]; filters: FacetFilters; letters: Control[]; letter?: string;
+  facetGroups: FacetControlGroup[]; filters: FacetFilters; letters: Control[]; letter: string | undefined;
   /** Back to the whole category, when the view is narrowed. */
-  clearHref?: string;
-  subcategories: SubcategorySummary[]; mainArticle: PageRef | null; hub: WikiPage | null;
+  clearHref: string | undefined;
+  subcategories: CategorySection[]; mainArticle: PageRef | null; hub: WikiPage | null;
   /** The ticker under the hub's banner. */
   news: NewsItem[];
   /** Server clock, so a hub's freshness notice cannot differ between SSR and hydration. */
@@ -361,8 +352,8 @@ export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters
         series={null}
         news={news}
         nowMs={nowMs}
-        sections={sections || undefined}
-        listing={listing || undefined}
+        sections={sections || null}
+        listing={listing || null}
       />
     );
   }
@@ -382,7 +373,7 @@ export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters
 }
 
 // ========== SEE ALSO ==========
-type RelatedPage = Pick<WikiPage, 'id' | 'title' | 'slug' | 'tagPath' | 'bannerImage'> & { snippet?: string };
+type RelatedPage = Pick<WikiPage, 'id' | 'title' | 'slug' | 'tagPath' | 'bannerImage'> & { snippet: string };
 /** `sharedFacet` names the axis the ranking found in common, so the heading can be the way into the whole set. */
 export type RelatedPages = { pages: RelatedPage[]; sharedFacet: SharedFacet | null };
 
@@ -446,7 +437,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
       <Banner src={page.bannerImage} title={page.title} href={viewPath}>
         <Breadcrumbs
           path={[...page.tagPath.split('/'), page.slug].filter(Boolean)} leafTitle={page.title}
-          actions={<PageActions editHref={isAuthenticated ? `${viewPath}/edit` : undefined} historyHref={`${viewPath}/history`} page={page} />}
+          actions={<PageActions {...(isAuthenticated && { editHref: `${viewPath}/edit` })} historyHref={`${viewPath}/history`} page={page} />}
         />
         <h1 id={slugifyHeading(page.title)} className="m-0!">{page.title}</h1>
       </Banner>
@@ -480,6 +471,6 @@ export function PageView({ page, tagPath, slug, isEditMode, related = { pages: [
 
   if (isEditMode && status !== 'signed-in') return <AuthRequired status={status} {...EDIT_AUTH} backHref={viewPath} />;
   // Keyed, so another page, or a new version of this one, opens a fresh form.
-  if (!page || isEditMode) return <LazyPageEditor key={page ? `${page.id}@${page.version}` : viewPath} page={page ?? undefined} tagPath={tagPath} slug={slug} />;
+  if (!page || isEditMode) return <LazyPageEditor key={page ? `${page.id}@${page.version}` : viewPath} page={page} tagPath={tagPath} slug={slug} />;
   return <PageViewContent page={page} related={related} series={series} news={news} nowMs={nowMs} />;
 }

@@ -60,8 +60,8 @@ import { ociswapPrice, type Price } from '@/lib/radix/price';
 export const pageCover: CoverFn = ({ href, picture }) => (
   <CardBanner
     seed={href}
-    style={picture ? undefined : bannerPalette(href.slice(1))}
-    picture={picture && <Image src={picture} alt="" fill className="card-banner-picture" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />}
+    {...(!picture && { style: bannerPalette(href.slice(1)) })}
+    picture={picture ? <Image src={picture} alt="" fill className="card-banner-picture" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" /> : null}
   />
 );
 
@@ -205,7 +205,7 @@ function RssFeedBlockView({ block }: { block: RssFeedBlock }) {
 // is built from. `resource_address` keys are dropped here rather than there:
 // they are not a table row on this wiki at all, they are the AssetPrice widgets
 // above the table.
-function factRows(metadata: PageMetadata | null | undefined, tagPath?: string) {
+function factRows(metadata: PageMetadata | undefined, tagPath: string | undefined) {
   return metadata && tagPath
     ? metadataRows(tagPath, { metadata }).filter(row => row.type !== 'resource_address' && (row.type !== 'user' || assigneeName(row.value)))
     : [];
@@ -229,8 +229,8 @@ function getResourceAddressEntries(metadata: PageMetadata, tagPath: string): { k
 }
 
 /** Whether the infobox aside would render anything — used to skip the empty bordered card. */
-export function infoboxHasContent(block: InfoboxBlock | null, metadata?: PageMetadata | null, tagPath?: string): boolean {
-  if (block?.blocks?.length) return true;
+export function infoboxHasContent(block: InfoboxBlock | null, metadata?: PageMetadata, tagPath?: string): boolean {
+  if (block?.blocks.length) return true;
   if (!metadata || !tagPath) return false;
   return getResourceAddressEntries(metadata, tagPath).length > 0 || factRows(metadata, tagPath).length > 0;
 }
@@ -246,7 +246,7 @@ function withoutFactRows(html: string, labels: Set<string>): string {
   return /<tr\b/i.test(kept) ? kept : kept.replace(/<table\b[\s\S]*?<\/table>/gi, '');
 }
 
-export function InfoboxSidebar({ block, title, metadata, tagPath, series, children }: { block: InfoboxBlock; title: string; metadata?: PageMetadata | null; tagPath?: string; series?: { title: string; href: string } | null; children?: ReactNode }) {
+export function InfoboxSidebar({ block, title, metadata, tagPath, series = null, children }: { block: InfoboxBlock; title: string; metadata?: PageMetadata; tagPath?: string; series?: { title: string; href: string } | null; children?: ReactNode }) {
   const assetEntries = metadata && tagPath ? getResourceAddressEntries(metadata, tagPath) : [];
   const facts = factRows(metadata, tagPath);
   const labels = new Set(facts.map(row => factLabel(row.label)));
@@ -262,16 +262,8 @@ export function InfoboxSidebar({ block, title, metadata, tagPath, series, childr
       ))}
       <InfoboxFacts rows={facts} link={Link} formatValue={factValue} />
       {children}
-      {(block.blocks || []).map(b => <div key={b.id}>{renderBlockView(b.type === 'content' ? { ...b, text: withoutFactRows(b.text, labels) } : b)}</div>)}
+      {block.blocks.map(b => <div key={b.id}>{renderBlockView(b.type === 'content' ? { ...b, text: withoutFactRows(b.text, labels) } : b)}</div>)}
     </InfoboxAside>
-  );
-}
-
-function InfoboxBlockView({ block }: { block: InfoboxBlock }) {
-  return (
-    <>
-      {(block.blocks || []).map(b => <div key={b.id}>{renderBlockView(b)}</div>)}
-    </>
   );
 }
 
@@ -339,43 +331,25 @@ function renderBlockView(block: Block | AtomicBlock): React.ReactNode {
     // Every tree reaching this renderer went through `highlightBlocks`, which
     // escapes each tab's source before highlighting it into markup.
     case 'codeTabs': return <CodeTabsView tabs={block.tabs} highlighted />;
-    case 'columns':
-      return (
-        <ColumnsView columns={block.columns} gap={block.gap} align={block.align} render={renderBlockView} />
-      );
-    case 'infobox': return <InfoboxBlockView block={block} />;
-    case 'linkGrid': return <LinkGridView groups={block.groups} intro={block.intro} link={Link} cover={pageCover} />;
+    case 'columns': return <ColumnsView {...block} render={renderBlockView} />;
+    case 'infobox': return block.blocks.map(b => <div key={b.id}>{renderBlockView(b)}</div>);
+    case 'linkGrid': return <LinkGridView {...block} link={Link} cover={pageCover} />;
     case 'tipJar': return <TipJarBlockView block={block} />;
-    case 'references':
-      return (
-        <ReferencesView items={block.items} title={block.title || undefined} processHtml={processHtml} />
-      );
+    // Not spread: the block's id would rename the heading's.
+    case 'references': return <ReferencesView items={block.items} {...(block.title && { title: block.title })} processHtml={processHtml} />;
     case 'banner': {
       const { message, icon: Icon, policy } = BANNER_META[bannerVariant(block.variant)];
-      return (
-        <BannerView
-          variant={block.variant}
-          text={block.text}
-          message={message}
-          policy={policy}
-          icon={<Icon size={18} className="editorial-banner-icon" />}
-        />
-      );
+      return <BannerView {...block} message={message} policy={policy} icon={<Icon size={18} className="editorial-banner-icon" />} />;
     }
     default: block satisfies never; return null;
   }
 }
 
 // ========== UTILITIES ==========
-export function findInfobox(blocks: Block[]): InfoboxBlock | null {
-  for (const block of blocks) {
-    if (block.type === 'infobox') return block;
-  }
-  return null;
-}
+export const findInfobox = (blocks: Block[]) => blocks.find((b): b is InfoboxBlock => b.type === 'infobox') ?? null;
 
 
 // ========== MAIN COMPONENT ==========
-export function BlockRenderer({ content, className }: { content: Block[] | unknown; className?: string }) {
-  return <BlockStack blocks={Array.isArray(content) ? (content as Block[]) : []} render={renderBlockView} className={className} />;
+export function BlockRenderer({ content }: { content: Block[] }) {
+  return <BlockStack blocks={content} render={renderBlockView} />;
 }

@@ -16,11 +16,12 @@ const pageMetadata = sitePageMetadata({ siteName: SITE_NAME, handle: X.handle, c
  * is lost the moment a page defines its own — every branch has to restate them, and
  * only this helper does.
  */
-export function ogMetadata({ imageTitle, tagPath, banner, ...page }: Omit<PageMetadataOptions, 'image' | 'imageAlt' | 'siteName' | 'locale' | 'handle'> & {
+export function ogMetadata({ imageTitle, tagPath = null, banner = null, ...page }: Omit<PageMetadataOptions, 'image' | 'imageAlt' | 'siteName' | 'locale' | 'handle' | 'description'> & {
+  description: string;
   /** Card headline, when it should differ from the document title (the homepage's is keyword-length). */
-  imageTitle?: string;
-  tagPath?: string | null;
-  banner?: string | null;
+  imageTitle?: string | undefined;
+  tagPath?: string | null | undefined;
+  banner?: string | null | undefined;
 }): Pick<Metadata, 'alternates' | 'openGraph' | 'twitter'> {
   return pageMetadata({ ...page, card: { title: imageTitle ?? page.title, description: page.description, tagPath, banner } });
 }

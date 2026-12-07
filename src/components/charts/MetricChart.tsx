@@ -133,7 +133,7 @@ export function MetricChart<K extends string>({ points, metrics, param, period, 
         label={current.label}
         ranges={DAILY_RANGES}
         range={query?.range ?? defaultRange}
-        step={query?.step}
+        {...(query?.step && { step: query.step })}
         onView={onView}
         aggregate={aggregate}
         fromZero={!current.percent}

@@ -34,7 +34,7 @@ export type PageMetadata = Record<string, string>;
 export type WikiPage = Omit<WikiPageRow, 'content' | 'metadata' | 'siteId'> & {
   /** Null on list rows, where `snippet` stands in for it. */
   content: Block[] | null;
-  metadata?: PageMetadata | null;
+  metadata: PageMetadata;
   bannerImage: string | null;
   editorIds: string[];
   author?: WikiAuthor;

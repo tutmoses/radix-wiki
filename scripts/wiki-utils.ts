@@ -85,7 +85,7 @@ type Blocks = Page['content'];
 export async function embedFigure(
   client: ScriptClient,
   page: Page,
-  { marker, html, place, message, dry }: { marker: string; html: string; place?: (blocks: Blocks) => number; message?: string; dry?: boolean },
+  { marker, html, place, ...revision }: { marker: string; html: string; place?: (blocks: Blocks) => number } & Pick<RevisionOptions, 'message' | 'dry'>,
 ): Promise<{ action: string; version: string; blocks: Blocks } | null> {
   const blocks: Blocks = Array.isArray(page.content) ? JSON.parse(JSON.stringify(page.content)) : [];
   const has = (b: { type: string; text?: unknown }) => b.type === 'content' && typeof b.text === 'string' && b.text.includes(`data-graphic="${marker}"`);
@@ -102,7 +102,7 @@ export async function embedFigure(
     action = pos === blocks.length - 1 ? `appended [${pos}]` : `inserted [${pos}]`;
   }
 
-  const version = await writeRevision(client, page, blocks, { message, dry });
+  const version = await writeRevision(client, page, blocks, revision);
   return { action, version, blocks };
 }
 

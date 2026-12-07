@@ -14,8 +14,8 @@ import type { AuthSession, RadixWalletData, SignedChallenge } from '@/types';
 // walletData$ — and carries proofs and persona data the app never stores. This
 // is the narrowing to the two fields it does, written once for both.
 const toWalletData = ({ persona, accounts }: RadixWalletData): RadixWalletData => ({
-  persona: persona ? { identityAddress: persona.identityAddress, label: persona.label } : undefined,
-  accounts: accounts.map(a => ({ address: a.address, label: a.label, appearanceId: a.appearanceId })),
+  ...(persona && { persona: { identityAddress: persona.identityAddress, ...(persona.label && { label: persona.label }) } }),
+  accounts: accounts.map(({ address, label, appearanceId }) => ({ address, ...(label && { label }), ...(appearanceId !== undefined && { appearanceId }) })),
 });
 
 // What the reader is told when the wallet request ends without an answer. A

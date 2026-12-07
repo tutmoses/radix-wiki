@@ -194,7 +194,7 @@ export const ACTIVITY_COLUMNS: (keyof LedgerDayRow)[] = [
 export const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** `from` and `to` with an empty one dropped, or null when either is not a YYYY-MM-DD day. */
-export function parseDayRange(from?: string | null, to?: string | null): { from?: string; to?: string } | null {
+export function parseDayRange(from?: string | null, to?: string | null): { from?: string | undefined; to?: string | undefined } | null {
   const range = { from: from || undefined, to: to || undefined };
   return [range.from, range.to].every(d => !d || ISO_DAY.test(d)) ? range : null;
 }

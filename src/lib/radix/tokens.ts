@@ -9,11 +9,11 @@ export interface TokenSummary {
   address: string;
   symbol: string;
   name: string;
-  iconUrl?: string;
+  iconUrl?: string | undefined;
   price: number;
-  change24h?: number;
-  volume24h?: number;
-  marketCap?: number;
+  change24h?: number | undefined;
+  volume24h?: number | undefined;
+  marketCap?: number | undefined;
 }
 
 /** One metadata entry the page does not already show as the name, symbol, icon, description or info link. */
@@ -27,7 +27,7 @@ export interface TokenRole {
   label: string;
   rule: 'Anyone' | 'Nobody' | 'Restricted';
   /** The resource whose proof the rule requires, when it requires exactly one. */
-  badge?: string;
+  badge?: string | undefined;
   /** The rule's updater is DenyAll, so the rule can never change. */
   locked: boolean;
 }
@@ -35,12 +35,12 @@ export interface TokenRole {
 export interface TokenDetail extends Omit<TokenSummary, 'price' | 'change24h'> {
   price: Price;
   kind: 'Fungible' | 'Non-fungible';
-  totalSupply?: number;
-  totalMinted?: number;
-  totalBurned?: number;
-  divisibility?: number;
-  description?: string;
-  infoUrl?: string;
+  totalSupply?: number | undefined;
+  totalMinted?: number | undefined;
+  totalBurned?: number | undefined;
+  divisibility?: number | undefined;
+  description?: string | undefined;
+  infoUrl?: string | undefined;
   metadata: TokenMetadataRow[];
   roles: TokenRole[];
   ociswapUrl: string;
@@ -211,7 +211,7 @@ interface TokenHolder {
    * component. Only a self-declared name: the wiki does not attribute private or treasury
    * accounts to their owners, as not privacy conscious.
    */
-  name?: string;
+  name?: string | undefined;
 }
 
 export interface TokenHolders {

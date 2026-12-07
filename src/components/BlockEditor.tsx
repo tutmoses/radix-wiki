@@ -9,7 +9,7 @@ import {
   BannerFields, BlockEditor as FormantBlockEditor, Choice, CodeTabsFields, ColumnsFields, Field, InfoboxFields, LimitField, LinkGridFields,
   EventsFields, ListFields, LocationsFields, ReferencesFields, StatsFields, TestimonialFields, type BlockEditorKit, type BlockMeta, type BlockSchema, type ChoiceProps, type FieldProps, type PageOption,
 } from 'wiki-formant/block-editor';
-import { CHART_RANGES } from 'wiki-formant/chart';
+import { CHART_RANGES, type ChartRange } from 'wiki-formant/chart';
 import { Plus, Trash2, Copy, ChevronUp, ChevronDown, Upload, Minus, Code, Quote, Bold, Italic, Link2, Unlink, Heading2, Heading3, Heading4, List, ListOrdered, ListChecks, TableIcon, Globe, LayoutList, Info, Undo2, Redo2 } from 'lucide-react';
 import { categoryLabel, cn, tipAddress } from '@/lib/utils';
 import { TAG_TREE, tagPaths } from '@/lib/tags';
@@ -99,7 +99,7 @@ function ListEdit({ block, onUpdate }: EditProps<ListBlock>) {
   const pages = useFetch<PageOption[]>(block.source === 'chosen' ? `/api/wiki?refs${retries ? `&retry=${retries}` : ''}` : null);
   return (
     <div className="stack-sm">
-      <ListFields block={block} onUpdate={onUpdate} pages={pages.data ?? undefined} sections={SECTIONS} />
+      <ListFields block={block} onUpdate={onUpdate} {...(pages.data && { pages: pages.data })} sections={SECTIONS} />
       {pages.status === 'failed' && (
         <div role="alert" data-callout="error">
           <p>The pages to pick from could not be loaded. <Button variant="ghost" size="sm" onClick={() => setRetries(n => n + 1)}>Try again</Button></p>
@@ -120,7 +120,7 @@ function AssetPriceEdit({ block, onUpdate }: EditProps<AssetPriceBlock>) {
       <label className="row"><input type="checkbox" checked={block.showChange ?? true} onChange={e => onUpdate({ ...block, showChange: e.target.checked })} />Show 24h change</label>
       <label className="row"><input type="checkbox" checked={block.showChart ?? false} onChange={e => onUpdate({ ...block, showChart: e.target.checked })} />Show price chart</label>
       {block.showChart && (
-        <Choice label="Default timeframe" value={block.chartTimeframe || '30d'} options={rangeOptions(CHART_RANGES)} onChange={tf => onUpdate({ ...block, chartTimeframe: tf as AssetPriceBlock['chartTimeframe'] })} />
+        <Choice label="Default timeframe" value={block.chartTimeframe || '30d'} options={rangeOptions(CHART_RANGES)} onChange={tf => onUpdate({ ...block, chartTimeframe: tf as ChartRange })} />
       )}
     </div>
   );
@@ -134,7 +134,7 @@ function NetworkChartEdit({ block, onUpdate }: EditProps<NetworkChartBlock>) {
           {ACTIVITY_METRICS.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
         </select>
       </Field>
-      <Choice label="Default range" value={block.range || '1y'} options={rangeOptions(DAILY_RANGES)} onChange={range => onUpdate({ ...block, range: range as NetworkChartBlock['range'] })} />
+      <Choice label="Default range" value={block.range || '1y'} options={rangeOptions(DAILY_RANGES)} onChange={range => onUpdate({ ...block, range: range as ChartRange })} />
       <small className="text-text-muted">The same daily series as /charts, updated once a day</small>
     </div>
   );

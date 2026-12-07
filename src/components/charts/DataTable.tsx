@@ -30,7 +30,7 @@ export function DataTable<T>({ rows, columns, defaultKey, rowKey, rowId, numbere
   rowId?: (row: T) => string;
   /** The `#` column, which a phone gives up to the name. A table whose rows carry their own rank turns it off. */
   numbered?: boolean;
-  limit?: number; empty: string;
+  limit?: number | undefined; empty: string;
 }) {
   const comparators = useMemo(
     () => Object.fromEntries(columns.map(c => [c.k, 'text' in c ? (a: T, b: T) => c.text(a).localeCompare(c.text(b)) : (a: T, b: T) => c.num(a) - c.num(b)] as const)),
@@ -52,7 +52,7 @@ export function DataTable<T>({ rows, columns, defaultKey, rowKey, rowId, numbere
           <tr>
             {numbered && <th className="data-table-th w-12 hidden-mobile">#</th>}
             {columns.map(c => (
-              <SortHeader key={c.k} {...headerProps(c.k)} label={c.header ? c.label : undefined} className={cn('data-table-th', c.className)}>{c.header ?? c.label}</SortHeader>
+              <SortHeader key={c.k} {...headerProps(c.k)} {...(c.header && { label: c.label })} className={cn('data-table-th', c.className)}>{c.header ?? c.label}</SortHeader>
             ))}
           </tr>
         </thead>

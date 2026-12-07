@@ -22,7 +22,7 @@ const WEEK_MS = 7 * 86_400_000;
 export interface Validator {
   address: string;
   name: string;
-  iconUrl?: string;
+  iconUrl?: string | undefined;
   totalStake: number;
   /** Fraction of all staked $XRD. */
   stakeShare: number;

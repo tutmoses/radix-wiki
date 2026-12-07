@@ -9,12 +9,12 @@ import { formatAmount, formatPercent } from './format';
 export type HolderRow = {
   address: string;
   /** Set for a validator, whose name the validator table already shows. Accounts name themselves, so they stay addresses. */
-  name?: string;
+  name?: string | undefined;
   kind: string;
   href: string;
   amount: number;
   /** Fraction of total supply; unset when the supply was not read. */
-  share?: number;
+  share?: number | undefined;
 };
 
 const COLUMNS: Column<HolderRow>[] = [

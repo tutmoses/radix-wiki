@@ -15,10 +15,10 @@
 // switch over the union means a new block type is a compile error until it is
 // handled, rather than silently rendering as nothing.
 
-import { inlineToMarkdown, markdownDocument } from 'wiki-formant/markdown';
+import { inlineToMarkdown } from 'wiki-formant/markdown';
 import { coreAtomicToMarkdown, renderBlockTree, linkList } from 'wiki-formant/blocks';
 import { pageUrl } from '@/lib/utils';
-import { SITE_URL, WIKI_LICENSE } from '@/lib/site';
+import { SITE_URL } from '@/lib/site';
 import { activityLabel } from '@/lib/radix/metrics';
 import type { Block, AtomicBlock } from '@/types/blocks';
 import { BLOCK_SHAPE } from '@/lib/block-utils';
@@ -81,31 +81,4 @@ export function blocksToMarkdown(blocks: Block[]): string {
     atomic: b => (b.type === 'infobox' || b.type === 'columns' ? '' : atomicToMarkdown(b)),
     containers: BLOCK_SHAPE.containers,
   });
-}
-
-/**
- * A complete markdown document: YAML frontmatter + body. `last_verified` is
- * the freshness signal an agent actually needs, so it rides in the
- * frontmatter alongside the usual title/url/updated. The frontmatter itself is
- * `wiki-formant/markdown`.
- */
-export function pageToMarkdown(page: {
-  title: string;
-  url: string;
-  content: unknown;
-  version?: string | null;
-  updatedAt?: Date | null;
-  lastVerifiedAt?: Date | null;
-}): string {
-  return markdownDocument(
-    {
-      title: page.title,
-      url: page.url,
-      updated: page.updatedAt,
-      lastVerified: page.lastVerifiedAt,
-      license: WIKI_LICENSE,
-      extra: { version: page.version ?? undefined },
-    },
-    blocksToMarkdown((page.content as Block[]) ?? []),
-  );
 }

@@ -26,7 +26,7 @@ function TargetChip({ meta }: { meta: PageMetadata }) {
   return <span className={cn('assignee-chip', overdue && 'text-error')}>{overdue ? 'Overdue: ' : 'Target: '}{formatDay(meta.target, { month: 'short', day: 'numeric' })}</span>;
 }
 
-function AssigneeChip({ raw, className }: { raw?: string; className?: string }) {
+function AssigneeChip({ raw, className }: { raw: string | undefined; className?: string }) {
   const assignee = readAssignee(raw);
   if (assignee.kind === 'none') return null;
   return (
@@ -55,10 +55,10 @@ function parseSelectOptions(options: string[]): StatusOption[] {
 }
 
 /** A metadata value as a badge in its option's colour. */
-function OptionBadge({ options, value }: { options: StatusOption[]; value?: string }) {
+function OptionBadge({ options, value }: { options: StatusOption[]; value: string | undefined }) {
   if (!value) return null;
   const label = categoryLabel(value);
-  return <Badge variant={options.find(o => o.label === label)?.variant}>{label}</Badge>;
+  return <Badge variant={options.find(o => o.label === label)?.variant ?? 'default'}>{label}</Badge>;
 }
 
 /** Priority as signal bars in its level's colour, named for screen readers and on hover. */
@@ -68,7 +68,7 @@ const PRIORITY_ICON: Record<string, { Icon: typeof SignalHigh; className: string
   Low: { Icon: SignalLow, className: 'text-text-muted' },
 };
 
-function PriorityIcon({ value }: { value?: string }) {
+function PriorityIcon({ value }: { value: string | undefined }) {
   if (!value) return null;
   const label = categoryLabel(value);
   const icon = PRIORITY_ICON[label];
