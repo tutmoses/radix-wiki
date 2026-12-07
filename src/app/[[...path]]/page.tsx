@@ -21,7 +21,6 @@ import { NowProvider } from '@/lib/now';
 // `wiki-formant/react-server`'s JsonLd, which escapes an authored `</script>`.
 import { chartsHeadline } from '@/lib/radix/headline';
 import { articleLd, cardUrl, citationsFromReferences, collectionLd, describe, documentTitle, faqPageLd, questionPairs } from 'wiki-formant/metadata';
-import { hasCodeBlocksInContent } from '@/lib/block-utils';
 import { STATIC_PAGES } from '@/lib/static-pages';
 import { prisma } from '@/lib/prisma/client';
 import { PageView, HomepageView, CategoryView, HistoryView, type RelatedPages } from './PageContent';
@@ -232,11 +231,10 @@ async function withProcessedContent(stored: WikiPage | null): Promise<WikiPage |
   // through rehype, which would carry an `onerror` straight through, and the
   // heading anchors and link rewrites below are our own markup.
   const page = sanitizePage(stored);
-  let content = await resolveBlockData(page.content ?? []);
-  if (hasCodeBlocksInContent(content)) content = await highlightBlocks(content);
+  const highlighted = await highlightBlocks(await resolveBlockData(page.content ?? []));
   // Normalise HTML server-side so SSR output has demoted h1s, alt attrs, and correct link attributes.
   // The title's id is reserved: PageView renders it as the page's <h1 id>.
-  content = processBlocks(content, [slugifyHeading(page.title)]);
+  const content = processBlocks(highlighted, [slugifyHeading(page.title)]);
   const metadata = Object.fromEntries(Object.entries(page.metadata).filter(([k]) => !NON_RENDER_METADATA.includes(k)));
   return { ...page, content, metadata };
 }
@@ -276,7 +274,7 @@ function pageLd(page: WikiPage, url: string, titles: Record<string, string>) {
     publisher: SITE_REFS.organization,
     isPartOf: SITE_REFS.website,
     license: WIKI_LICENSE.url,
-    citation: citationsFromReferences(leaves.flatMap(b => (b.type === 'references' ? b.items ?? [] : []))),
+    citation: citationsFromReferences(leaves.flatMap(b => (b.type === 'references' ? b.items : []))),
     extra: {
       wordCount: html.replace(/<[^>]+>/g, '').split(/\s+/).filter(Boolean).length,
       ...(section && { articleSection: section }),

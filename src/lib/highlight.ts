@@ -18,14 +18,10 @@ const processor = unified()
   })
   .use(rehypeStringify);
 
-async function highlightHtml(html: string): Promise<string> {
-  if (!html || (!html.includes('<pre') && !html.includes('<code'))) return html;
-  const result = await processor.process(html);
-  return String(result);
-}
+const highlightHtml = async (html: string) => String(await processor.process(html));
 
 async function highlightAtomicBlock(block: AtomicBlock): Promise<AtomicBlock> {
-  if (block.type === 'content' && block.text?.includes('<pre')) {
+  if (block.type === 'content' && block.text.includes('<pre')) {
     return { ...block, text: await highlightHtml(block.text) };
   }
   if (block.type === 'codeTabs') {

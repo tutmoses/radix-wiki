@@ -102,15 +102,11 @@ function ListBlockView({ block }: { block: ListBlock }) {
 
 type PriceData = { price: Price; symbol?: string; name?: string };
 
-function useResourcePrice(resourceAddress?: string) {
-  return useFetch<PriceData>(
-    resourceAddress ? `${OCISWAP_API}/tokens/${resourceAddress}` : null,
+function AssetPriceBlockView({ block }: { block: AssetPriceBlock }) {
+  const { data, status, error } = useFetch<PriceData>(
+    block.resourceAddress ? `${OCISWAP_API}/tokens/${block.resourceAddress}` : null,
     { transform: (json, status) => ({ price: ociswapPrice(status, json), symbol: json?.symbol, name: json?.name }), interval: 60000, answers: [404] },
   );
-}
-
-function AssetPriceBlockView({ block }: { block: AssetPriceBlock }) {
-  const { data, status, error } = useResourcePrice(block.resourceAddress);
   if (!block.resourceAddress) return <p className="text-text-muted">No resource address configured</p>;
   if (status === 'failed') return <p className="text-error text-small">The price could not be read: {error}</p>;
   if (status !== 'loaded') return <div className="surface p-4 animate-pulse"><div className="skeleton-line-lg w-32 bg-surface-2" /></div>;
@@ -155,13 +151,11 @@ function NetworkChartBlockView({ block }: { block: NetworkChartBlock }) {
   );
 }
 
-interface RssFeedItem { title: string; link: string; image?: string; source: string; date?: string; description?: string; }
-
 function RssFeedBlockView({ block }: { block: RssFeedBlock }) {
   // Prefer items pre-resolved server-side (rendered as static HTML, no client hydration
   // needed); fall back to a client fetch for editor/preview where they aren't resolved.
-  const preResolved = block.resolvedItems as RssFeedItem[] | undefined;
-  const { data, status } = useFetch<RssFeedItem[]>(preResolved ? null : block.url, { transform: d => d.items || [] });
+  const preResolved = block.resolvedItems;
+  const { data, status } = useFetch<NonNullable<RssFeedBlock['resolvedItems']>>(preResolved ? null : block.url, { transform: d => d.items || [] });
   const items = preResolved || data || [];
 
   if (!preResolved && status === 'loading') return <div className="rss-feed"><div className="rss-feed-scroll"><div className="stack-sm">{Array.from({ length: 3 }, (_, i) => <div key={i} className="h-[280px] skeleton rounded-md" />)}</div></div></div>;

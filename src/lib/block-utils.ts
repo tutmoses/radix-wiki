@@ -6,7 +6,7 @@
 import type { Block, BlockType } from '@/types/blocks';
 import { defineBlocks, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
 import { Activity, List, Columns, TrendingUp, Pencil, Info, Rss, Code2, BarChart3, CalendarDays, MapPin, MessageSquareQuote, LayoutGrid, QrCode, ListOrdered, AlertTriangle, type LucideIcon } from 'lucide-react';
-import { coreBlockDefaults, leafBlocks as leaves, LIST_SOURCES, someBlock } from 'wiki-formant/blocks';
+import { coreBlockDefaults, leafBlocks as leaves, LIST_SOURCES } from 'wiki-formant/blocks';
 import { ACTIVITY_METRICS, isActivityMetric } from '@/lib/radix/metrics';
 
 type BlockSpec = { label: string; icon: LucideIcon; hint: string; insertable?: true; create: () => Omit<Block, 'id'> };
@@ -73,8 +73,3 @@ export const BLOCK_SCHEMA = {
   },
   additionalProperties: true,
 } as const;
-
-/** Whether a page carries code to highlight on the server. */
-export const hasCodeBlocksInContent = (content: Block[]): boolean =>
-  Array.isArray(content) &&
-  someBlock(content, block => !!block && ((block.type === 'content' && !!block.text?.includes('<pre')) || block.type === 'codeTabs'), BLOCK_SHAPE.containers);

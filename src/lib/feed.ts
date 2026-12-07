@@ -14,13 +14,14 @@
 // would tell every poller the feed had changed when it had not.
 
 import type { Block, AtomicBlock } from '@/types/blocks';
+import type { PageMetadata } from '@/types';
 import { pageUrl } from '@/lib/utils';
 import { cardUrl, describe } from 'wiki-formant/metadata';
 import { openingText } from 'wiki-formant/text';
 import { eventWhen, splitEvents, today } from 'wiki-formant/blocks';
 import { hoursRows } from 'wiki-formant/hours';
 import { CARD, SITE_URL, WIKI_LICENSE } from '@/lib/site';
-import { absolutise as absolutiseFrom, clampWords, escXml, feedResponse, type FeedChannel, type FeedItem } from 'wiki-formant/feed';
+import { absolutise, clampWords, escXml, feedResponse, type FeedChannel, type FeedItem } from 'wiki-formant/feed';
 import { licenseNote } from 'wiki-formant/license';
 import type { Prisma } from '@prisma/client';
 import { tagged } from '@/lib/api';
@@ -31,62 +32,62 @@ import { RECAP_PREFIX, SERIES_SLUG, scoreline, type LedgerState } from '@/lib/we
 
 /** Blog posts carry a `metadata.date` ("2026-08-02" or "2026/03/15"); fall back to the row's createdAt. */
 function publishedAt(metadata: unknown, createdAt: Date): Date {
-  const raw = (metadata as Record<string, string> | null)?.date?.replace(/\//g, '-');
+  const raw = (metadata as PageMetadata).date?.replace(/\//g, '-');
   const parsed = raw ? new Date(raw) : null;
   return parsed && !isNaN(parsed.getTime()) ? parsed : createdAt;
 }
 
-const absolutise = (html: string) => absolutiseFrom(html, SITE_URL);
-
 function renderAtomic(block: AtomicBlock): string {
   switch (block.type) {
     case 'content':
-      return block.text ?? '';
+      return block.text;
     case 'references': {
-      const items = (block.items ?? []).map(i =>
+      const items = block.items.map(i =>
         `<li>${i.text}${i.url ? ` <a href="${escXml(i.url)}" rel="noopener">↗</a>` : ''}</li>`).join('');
       return items ? `<h2>${escXml(block.title || 'References')}</h2><ol>${items}</ol>` : '';
     }
     case 'linkGrid': {
-      const groups = (block.groups ?? []).map(g => {
-        const links = (g.links ?? []).map(l => `<li><a href="${escXml(l.href)}" rel="noopener">${escXml(l.label)}</a></li>`).join('');
+      const groups = block.groups.map(g => {
+        const links = g.links.map(l => `<li><a href="${escXml(l.href)}" rel="noopener">${escXml(l.label)}</a></li>`).join('');
         return `<h3>${escXml(g.heading)}</h3>${g.description ? `<p>${escXml(g.description)}</p>` : ''}<ul>${links}</ul>`;
       }).join('');
       return `${block.intro ? `<p>${escXml(block.intro)}</p>` : ''}${groups}`;
     }
     case 'stats': {
-      const rows = (block.items ?? []).map(i =>
+      const rows = block.items.map(i =>
         `<tr><th scope="row">${escXml(i.label)}</th><td>${escXml(i.value)}${i.suffix ? ` ${escXml(i.suffix)}` : ''}</td></tr>`).join('');
       return rows ? `<table>${rows}</table>` : '';
     }
     case 'testimonial':
       return `<blockquote><p>${escXml(block.quote)}</p><footer>${escXml(block.author)}${block.role ? `, ${escXml(block.role)}` : ''}</footer></blockquote>`;
     case 'events': {
-      const { upcoming, past } = splitEvents(block.items ?? [], today());
+      const { upcoming, past } = splitEvents(block.items, today());
       const list = (heading: string, items: typeof past) =>
         items.length ? `<h2>${escXml(heading)}</h2><ul>${items.map(e => `<li>${escXml(eventWhen(e))}: ${e.text}</li>`).join('')}</ul>` : '';
       return list(block.upcoming || 'Upcoming', upcoming) + list(block.past || 'Past', past);
     }
     case 'locations':
-      return (block.items ?? []).map(p =>
+      return block.items.map(p =>
         `${p.name ? `<h3>${escXml(p.name)}</h3>` : ''}${p.address ? `<p>${escXml(p.address.trim()).replace(/\n+/g, '<br>')}</p>` : ''}`
         + (p.hours?.length ? `<ul>${hoursRows(p.hours).map(r => `<li>${escXml(r.label)}: ${escXml(r.times)}</li>`).join('')}</ul>` : '')
         + (p.note ? `<p>${p.note}</p>` : '')).join('');
     case 'codeTabs':
-      return (block.tabs ?? []).map(t => `<pre><code>${escXml(t.code)}</code></pre>`).join('');
+      return block.tabs.map(t => `<pre><code>${escXml(t.code)}</code></pre>`).join('');
     case 'banner':
       return block.text ? `<p><em>${escXml(block.text)}</em></p>` : '';
-    // list / rssFeed resolve their rows at render time and carry
-    // none in the stored block, so a feed built straight off the DB has nothing to show.
-    default:
+    // A list and a feed resolve their rows at render time and carry none in the
+    // stored block, and the live widgets are nothing without a browser.
+    case 'list':
+    case 'rssFeed':
+    case 'assetPrice':
+    case 'networkChart':
+    case 'tipJar':
       return '';
+    default: {
+      const unhandled: never = block;
+      throw new Error(`No feed HTML for ${(unhandled as AtomicBlock).type}`);
+    }
   }
-}
-
-/** The stored blocks as one HTML string, for `content:encoded`. */
-function blocksToFeedHtml(content: unknown): string {
-  if (!Array.isArray(content)) return '';
-  return absolutise(leafBlocks(content as Block[]).map(renderAtomic).join('\n'));
 }
 
 /** A blog row as a feed item, with a branded 1200x630 card from the existing OG
@@ -96,14 +97,16 @@ export function feedItem(
   p: { slug: string; title: string; content: unknown; metadata: unknown; date: Date },
   over?: { title?: string; categories?: string[] },
 ): FeedItem {
-  const description = clampWords((p.metadata as Record<string, string> | null)?.excerpt || describe(openingText(p.content)));
+  const meta = p.metadata as PageMetadata;
+  const description = clampWords(meta.excerpt || describe(openingText(p.content)));
   return {
     title: p.title,
     url: pageUrl('blog', p.slug),
     description,
     date: p.date,
-    image: cardUrl(CARD, { title: p.title, description, tagPath: 'blog', banner: (p.metadata as { banner?: string } | null)?.banner ?? null }),
-    html: blocksToFeedHtml(p.content),
+    image: cardUrl(CARD, { title: p.title, description, tagPath: 'blog', banner: meta.banner ?? null }),
+    // The stored blocks as one HTML string, for `content:encoded`.
+    html: absolutise(leafBlocks(p.content as Block[]).map(renderAtomic).join('\n'), SITE_URL),
     ...over,
   };
 }
@@ -134,6 +137,6 @@ export async function getRecaps() {
   ]);
   return {
     recaps: recaps.map((p, i) => ({ ...p, issue: i + 1 })),
-    scoreline: scoreline((index?.metadata as { state?: LedgerState } | null)?.state),
+    scoreline: scoreline((index?.metadata as { state?: LedgerState } | undefined)?.state),
   };
 }
