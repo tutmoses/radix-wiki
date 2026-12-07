@@ -109,9 +109,8 @@ export function Header() {
   // A count, or the read in flight or failed: a failed read is never shown as nothing unread.
   const bell = useStore(s => (s.notifications.status === 'loaded' ? s.notifications.unread : s.notifications.status));
 
-  const displayName = user?.displayName || walletData?.persona?.label ||
-    (walletData?.accounts?.[0]?.address ? shortenAddress(walletData.accounts[0].address) : null) ||
-    (user?.radixAddress ? shortenAddress(user.radixAddress) : 'Connected');
+  const displayName = user?.displayName || walletData?.persona?.label
+    || shortenAddress(walletData?.accounts[0]?.address) || shortenAddress(user?.radixAddress) || 'Connected';
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -142,7 +141,7 @@ export function Header() {
         <AccountSlot
           status={authStatus === 'checking' || authStatus === 'connecting' ? 'unknown' : authStatus === 'signed-in' ? 'signedIn' : 'signedOut'}
           pending={<div className="user-pill"><Loader2 size={14} className="animate-spin" /><span className="hidden sm:inline">Connecting...</span></div>}
-          avatar={<UserAvatar seed={user?.id || walletData?.accounts?.[0]?.address || ''} size="md" />}
+          avatar={<UserAvatar seed={user?.id || walletData?.accounts[0]?.address || ''} size="md" />}
           signIn={
             // Signing in unmounts this menu, which shuts it.
             <Menu label="Sign in" className="signin-menu" triggerClassName="btn btn-primary px-3 py-1.5" trigger="Sign in">

@@ -24,7 +24,7 @@ export function ClaimRoles({ page }: { page: WikiPage }) {
   const [error, setError] = useState<string | null>(null);
   if (!user) return null;
 
-  const metadata = (page.metadata ?? {}) as Record<string, unknown>;
+  const { metadata } = page;
   const roles = getMetadataKeys(page.tagPath.split('/'))
     .filter(k => k.type === 'user')
     .map(k => {
