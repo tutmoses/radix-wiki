@@ -97,15 +97,15 @@ const PROMPTS: McpPrompt[] = [
 
 async function get_ideas_board(raw: Record<string, unknown>) {
   const group = categoryLabel(readArgs(raw).str('workingGroup')).toLowerCase();
-  const pages = (await getIdeasPages('ideas')).filter(p => !group || categoryLabel(p.metadata?.workingGroup).toLowerCase() === group);
+  const pages = (await getIdeasPages('ideas')).filter(p => !group || categoryLabel(p.metadata.workingGroup).toLowerCase() === group);
   const card = ({ title, tagPath, slug, metadata, progress, updatedAt }: IdeasPage) => ({
     title,
     url: pageUrl(tagPath, slug),
-    workingGroup: categoryLabel(metadata?.workingGroup) || null,
-    priority: categoryLabel(metadata?.priority) || null,
-    assignee: assigneeName(metadata?.assignee),
-    deputy: assigneeName(metadata?.deputy),
-    target: metadata?.target || null,
+    workingGroup: categoryLabel(metadata.workingGroup) || null,
+    priority: categoryLabel(metadata.priority) || null,
+    assignee: assigneeName(metadata.assignee),
+    deputy: assigneeName(metadata.deputy),
+    target: metadata.target || null,
     progress,
     updatedAt: isoDate(new Date(updatedAt)),
   });

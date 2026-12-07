@@ -12,13 +12,13 @@ import { Rail } from 'wiki-formant/next';
 import type { RailLink } from 'wiki-formant/react';
 import { treeRailLinks } from 'wiki-formant/react-server';
 import { useAuth } from '@/hooks';
-import { getVisibleTags } from '@/lib/tags';
+import { TAG_HIERARCHY } from '@/lib/tags';
 
 export function Sidebar() {
   const { isAuthenticated } = useAuth();
   // The category tree as rail links: a category stays lit while the reader is on
   // a page inside it, and only the branch the reader is in opens.
-  const categories = useMemo(() => treeRailLinks(getVisibleTags()), []);
+  const categories = useMemo(() => treeRailLinks(TAG_HIERARCHY.filter(n => !n.hidden)), []);
 
   const nav: RailLink[] = [
     { href: '/', label: 'Home', icon: <Home size={18} /> },

@@ -13,6 +13,7 @@ import { categoryLabel } from '@/lib/utils';
 import { assigneeName } from '@/lib/assignee';
 import { isoDate } from 'wiki-formant/freshness';
 import type { LdNode } from 'wiki-formant/metadata';
+import type { PageMetadata } from '@/types';
 import { plainText } from 'wiki-formant/text';
 import { decodeEntities } from 'wiki-formant/markdown';
 import { SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
@@ -82,12 +83,8 @@ function storedDate(value: string | undefined): string | undefined {
   return isNaN(d.getTime()) ? undefined : isoDate(d);
 }
 
-function sameAs(md: Record<string, string>): string[] {
-  return URL_KEYS.map(k => (md[k] ? absoluteHttpUrl(md[k]!) : null)).filter((v): v is string => v !== null);
-}
-
-function segments(tagPath: string | null | undefined): string[] {
-  return (tagPath ?? '').split('/').filter(Boolean);
+function sameAs(md: PageMetadata): string[] {
+  return URL_KEYS.flatMap(k => { const url = md[k] && absoluteHttpUrl(md[k]); return url ? [url] : []; });
 }
 
 /**
@@ -95,9 +92,9 @@ function segments(tagPath: string | null | undefined): string[] {
  * encyclopedic core, but developer documentation and blog essays have more
  * specific types that carry the same properties.
  */
-export function articleType(tagPath: string | null | undefined, slug?: string): string {
+export function articleType(tagPath: string, slug: string): string {
   if (tagPath === 'contents/resources' && slug === 'about') return 'AboutPage';
-  const [root] = segments(tagPath);
+  const [root] = tagPath.split('/');
   if (root === 'developers') return 'TechArticle';
   if (root === 'blog') return 'BlogPosting';
   return 'Article';
@@ -111,13 +108,9 @@ export function articleType(tagPath: string | null | undefined, slug?: string): 
  * Prerequisites stay out: `competencyRequired` belongs to `LearningResource`, and
  * validators reject it on a `TechArticle`.
  */
-export function articleLearningProps(
-  tagPath: string | null | undefined,
-  metadata: unknown,
-): Record<string, unknown> {
-  const [root] = segments(tagPath);
+export function articleLearningProps(tagPath: string, md: PageMetadata): Record<string, unknown> {
+  const [root] = tagPath.split('/');
   if (root !== 'developers') return {};
-  const md = (metadata ?? {}) as Record<string, string>;
   const level = categoryLabel(md.difficulty) || undefined;
   const time = isoDuration(md.estimatedTime);
   if (!level && !time) return {};
@@ -134,14 +127,12 @@ export function articleLearningProps(
  * `Thing`-typed placeholder would add noise without adding meaning.
  */
 export function aboutEntity(
-  tagPath: string | null | undefined,
+  tagPath: string,
   title: string,
-  metadata: unknown,
-  page: { description?: string; image: string; url: string },
+  md: PageMetadata,
+  page: { description: string; image: string; url: string },
 ): Record<string, unknown> | null {
-  const segs = segments(tagPath);
-  const [root, child, grandchild] = segs;
-  const md = (metadata ?? {}) as Record<string, string>;
+  const [root, child, grandchild] = tagPath.split('/');
   const links = sameAs(md);
   const founded = storedDate(md.founded);
   const status = categoryLabel(md.status) || undefined;
@@ -169,7 +160,7 @@ export function aboutEntity(
       '@type': 'Organization',
       name: title,
       ...(links.length && { sameAs: links }),
-      ...(md.website && absoluteHttpUrl(md.website) && { url: absoluteHttpUrl(md.website)! }),
+      ...(md.website && absoluteHttpUrl(md.website) && { url: absoluteHttpUrl(md.website) }),
       ...(founded && { foundingDate: founded }),
       ...(category && { additionalType: category, keywords: category }),
       ...(status && { disambiguatingDescription: `Status: ${status}` }),
@@ -277,14 +268,14 @@ export function articleGraphProps(p: {
   tagPath: string;
   slug: string;
   url: string;
-  metadata: unknown;
+  metadata: PageMetadata;
   html: string;
   codeTabs: { label?: string; language?: string; code: string }[];
   lastVerifiedAt?: Date | string | null;
   titles: Record<string, string>;
 }): Record<string, unknown> {
-  const [root] = segments(p.tagPath);
-  const md = (p.metadata ?? {}) as Record<string, string>;
+  const [root] = p.tagPath.split('/');
+  const md = p.metadata;
   const self = new URL(p.url).pathname;
   const reviewed = p.lastVerifiedAt ? isoDate(new Date(p.lastVerifiedAt)) : undefined;
   const linked = mentions(p.html.replace(PRE, ''), self, p.titles);

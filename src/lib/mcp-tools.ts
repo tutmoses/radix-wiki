@@ -37,7 +37,6 @@ import { RADIX_CONFIG } from '@/lib/radix/config';
  *  registry's namespaced `serverManifest.name`. */
 export const SERVER_INFO = { name: 'radix-wiki', version: serverManifest.version };
 
-/** Registry identity, for the server card. */
 
 type McpToolSpec = {
   name: string;

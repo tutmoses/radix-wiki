@@ -11,7 +11,7 @@ import { getMaintenanceQueues } from '@/lib/maintenance';
 import { getSession } from '@/lib/auth';
 import { rankRelated, taxonomy } from '@/lib/taxonomy';
 import { categoryView } from 'wiki-formant/category';
-import { findTagByPath, getMainArticle, getSortOrder, isWithin, tagLabel, tagPaths, TAG_TREE, type SortOrder } from '@/lib/tags';
+import { findTagByPath, getMainArticle, getSortOrder, isWithin, tagLabel, TAG_TREE, type SortOrder } from '@/lib/tags';
 import { highlightBlocks } from '@/lib/highlight';
 import { splitNews, tickerNews, type NewsItem } from '@/lib/news';
 import { processBlocks } from '@/lib/html';
@@ -52,7 +52,7 @@ import { someBlock } from 'wiki-formant/blocks';
 export async function generateStaticParams() {
   const pages = await prisma.wikiPage.findMany({ select: { tagPath: true, slug: true } });
   // Hidden paths included: they are prebuilt like any other, just unlisted.
-  const categories = tagPaths().map(t => t.path).filter(Boolean);
+  const categories = TAG_TREE.paths().map(t => t.path).filter(Boolean);
 
   return [
     { path: [] },
@@ -135,7 +135,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const hub = await getCategoryHub(parsed.tagPath);
     const categoryName = tagLabel(tagSegments);
     const parentPath = tagSegments.slice(0, -1).join(' › ');
-    const hubExcerpt = hub?.metadata?.excerpt;
+    const hubExcerpt = hub?.metadata.excerpt;
     const title = hub?.title || categoryName;
     // The SERP form, as on articles: a hub's seoTitle, else the tag's own, so a
     // listing never shares its main article's title.
@@ -237,7 +237,7 @@ async function withProcessedContent(stored: WikiPage | null): Promise<WikiPage |
   // Normalise HTML server-side so SSR output has demoted h1s, alt attrs, and correct link attributes.
   // The title's id is reserved: PageView renders it as the page's <h1 id>.
   content = processBlocks(content, [slugifyHeading(page.title)]);
-  const metadata = Object.fromEntries(Object.entries(page.metadata ?? {}).filter(([k]) => !NON_RENDER_METADATA.includes(k)));
+  const metadata = Object.fromEntries(Object.entries(page.metadata).filter(([k]) => !NON_RENDER_METADATA.includes(k)));
   return { ...page, content, metadata };
 }
 

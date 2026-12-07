@@ -63,13 +63,13 @@ type Parsed = Omit<Validator, 'stakeShare' | 'ownerStake' | 'xrdPerUnit' | 'upti
 
 function parseValidator(item: any, ledger: LedgerState): Parsed | null {
   if (!item?.address) return null;
-  const state = item?.state ?? {};
+  const state = item.state ?? {};
   const currentEpoch = Number(ledger.epoch) || 0;
 
   // The charged fee lives at the top level; `state.validator_fee_factor` is the stored
   // substate value, which is not rewritten when a fee change takes effect.
   const stored = num(state.validator_fee_factor);
-  const effective = item?.effective_fee_factor?.current?.fee_factor;
+  const effective = item.effective_fee_factor?.current?.fee_factor;
   const fee = effective == null ? stored : num(effective);
 
   // Requests are left in place after they land, so only a future epoch is pending.
@@ -89,14 +89,14 @@ function parseValidator(item: any, ledger: LedgerState): Parsed | null {
     address: item.address,
     name: readMetadata(item.metadata, 'name') || item.address.slice(0, 16),
     iconUrl: readMetadata(item.metadata, 'icon_url'),
-    totalStake: num(item?.stake_vault?.balance),
+    totalStake: num(item.stake_vault?.balance),
     fee,
     storedFee: stored,
-    isRegistered: state?.is_registered !== false,
-    isActive: !!item?.active_in_epoch,
-    ownerUnits: num(item?.locked_owner_stake_unit_vault?.balance),
-    unitResource: state?.stake_unit_resource_address,
-    ...(feeChange ? { feeChange } : {}),
+    isRegistered: state.is_registered !== false,
+    isActive: !!item.active_in_epoch,
+    ownerUnits: num(item.locked_owner_stake_unit_vault?.balance),
+    unitResource: state.stake_unit_resource_address,
+    ...(feeChange && { feeChange }),
   };
 }
 
@@ -159,9 +159,9 @@ export const getValidatorSet = chartsCache('radix-validators-v5', 300,
       return {
         ...v,
         stakeShare: totalStake > 0 ? v.totalStake / totalStake : 0,
-        ...(xrdPerUnit === undefined ? {} : { xrdPerUnit }),
-        ...(ownerUnits === 0 ? { ownerStake: 0 } : xrdPerUnit === undefined ? {} : { ownerStake: ownerUnits * xrdPerUnit }),
-        ...(uptime === undefined ? {} : { uptime }),
+        ...(xrdPerUnit !== undefined && { xrdPerUnit }),
+        ...(ownerUnits === 0 ? { ownerStake: 0 } : xrdPerUnit !== undefined && { ownerStake: ownerUnits * xrdPerUnit }),
+        ...(uptime !== undefined && { uptime }),
       };
     });
     return { validators: validators.sort((a, b) => b.totalStake - a.totalStake), epoch, stateVersion };

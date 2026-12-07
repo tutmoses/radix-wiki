@@ -2,7 +2,7 @@
 
 import type { MetadataRoute } from 'next';
 import { prisma } from '@/lib/prisma/client';
-import { isValidTagPath, tagPaths } from '@/lib/tags';
+import { isValidTagPath, TAG_TREE } from '@/lib/tags';
 import { SITEMAP_PAGES } from '@/lib/static-pages';
 import { pageUrl } from '@/lib/utils';
 import { SITE_URL } from '@/lib/site';
@@ -39,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const tokenAddresses = Object.keys(assetPages).filter(a => a.startsWith('resource_'));
 
   // The root tag is the homepage, already the first row.
-  const categoryPaths = tagPaths().filter(t => t.path && !t.hidden).map(t => t.path);
+  const categoryPaths = TAG_TREE.paths().filter(t => t.path && !t.hidden).map(t => t.path);
 
   // The homepage moves when any page does. A lastmod that reads "now" on every
   // fetch is one Google learns to disregard, and it disregards the honest ones

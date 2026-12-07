@@ -27,13 +27,14 @@ import { seeAlsoHeading, slugifyHeading } from 'wiki-formant/headings';
 import { SITE_NAME, SITE_URL } from '@/lib/site';
 import { AGO, useNow } from '@/lib/now';
 import { findTagByPath, isWithin, type SortOrder } from '@/lib/tags';
-import { categoryHref, type Control, type FacetControlGroup, type FacetFilters, type SharedFacet } from '@/lib/taxonomy';
+import { type Control, type FacetControlGroup, type FacetFilters, type SharedFacet } from '@/lib/taxonomy';
 import { freshnessBanner, relativeTime } from 'wiki-formant/freshness';
 import { ArticleMeta, FacetBar, FacetSummary, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
 import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
 import type { CategorySection } from 'wiki-formant/category';
+import { defaultHref } from 'wiki-formant/taxonomy';
 import type { WikiPage } from '@/types';
 
 const LazyPageEditor = dynamic(() => import('./PageEditor'), {
@@ -103,7 +104,7 @@ export function SortToggle({ sort, tagPath, filters = {}, letter }: { sort: Sort
     <div className="toggle-group-sm">
       {SORT_OPTIONS.map(o => (
         <button key={o.value} className={cn('toggle-option-sm', sort === o.value && 'bg-accent text-text-inverted')}
-          onClick={() => router.push(categoryHref(tagPath, { sort: o.value, filters, ...(letter && { letter }) }))} title={o.label}><o.icon size={14} /></button>
+          onClick={() => router.push(defaultHref(tagPath, { sort: o.value, filters, ...(letter && { letter }) }))} title={o.label}><o.icon size={14} /></button>
       ))}
     </div>
   );
@@ -269,8 +270,8 @@ function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filte
                   <div className="page-card">
                     <Covered cover={pageCover} href={pagePath(p.tagPath, p.slug)} picture={p.bannerImage} label={p.title} as="h3" />
                     <div className="page-card-body">
-                      {p.metadata?.status && <small className="text-text-muted">{p.metadata.status}</small>}
-                      {(() => { const snippet = (p.metadata as Record<string, string> | null)?.excerpt || p.snippet || describe(openingText(p.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
+                      {p.metadata.status && <small className="text-text-muted">{p.metadata.status}</small>}
+                      {(() => { const snippet = p.metadata.excerpt || p.snippet || describe(openingText(p.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
                     </div>
                   </div>
                 </Link>
@@ -409,7 +410,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
         pages={related.pages.map(p => ({ href: pagePath(p.tagPath, p.slug), title: p.title, detail: p.snippet, picture: p.bannerImage }))}
         cover={pageCover}
         heading={seeAlso}
-        href={categoryHref(page.tagPath, related.sharedFacet ? { filters: { [related.sharedFacet.key]: related.sharedFacet.value } } : {})}
+        href={defaultHref(page.tagPath, related.sharedFacet ? { filters: { [related.sharedFacet.key]: related.sharedFacet.value } } : {})}
       />
       <PageMeta page={page} />
     </>
@@ -450,7 +451,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
             {isWithin(page.tagPath, 'ideas') && (
               <>
                 <CardProgress progress={checklistProgress(page.content)} long />
-                {isOverdue(page.metadata ?? {}, nowMs) && <span className="text-error text-small">Past its target date</span>}
+                {isOverdue(page.metadata, nowMs) && <span className="text-error text-small">Past its target date</span>}
                 <ClaimRoles page={page} />
               </>
             )}

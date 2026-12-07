@@ -191,9 +191,9 @@ const isSharedPath = (tagPath: string): boolean => isUnder(SHARED_PATHS, tagPath
  * gets a last column of its own. The board and get_ideas_board both place cards
  * by this, so a card cannot sit on one and be missing from the other.
  */
-export function boardColumns<T extends { metadata?: Record<string, string> | null }>(cards: T[]): { label: string; items: T[] }[] {
+export function boardColumns<T extends { metadata: Record<string, string> }>(cards: T[]): { label: string; items: T[] }[] {
   const labels = (getMetadataKeys(['ideas']).find(k => k.key === 'status')?.options ?? []).map(o => categoryLabel(o));
-  const under = (card: T) => categoryLabel(card.metadata?.status);
+  const under = (card: T) => categoryLabel(card.metadata.status);
   const unplaced = cards.filter(c => !labels.includes(under(c)));
   return [
     ...labels.map(label => ({ label, items: cards.filter(c => under(c) === label) })),
@@ -203,38 +203,12 @@ export function boardColumns<T extends { metadata?: Record<string, string> | nul
 
 export const TAG_TREE = createTree<TagNode>(TAG_HIERARCHY, { globalKeys: GLOBAL_METADATA_KEYS });
 
-interface TagPathContext {
-  node: TagNode | null;
-  isValid: boolean;
-  isAuthorOnly: boolean;
-  sort: SortOrder;
-  /** Inherited down the trail — the topic an article says it is part of. */
-  mainArticle?: string | undefined;
-  xrdRequirements: NonNullable<TagNode['xrd']>;
-  metadataKeys: MetadataKeyDefinition[];
-}
-
-/** The shared walk (`wiki-formant/tree`), plus the two things only this wiki reads: XRD gates and author-only paths. */
-function resolveTagPath(pathSegments: string[]): TagPathContext {
-  const r = TAG_TREE.resolve(pathSegments);
-  return {
-    node: r.node,
-    isValid: r.valid,
-    isAuthorOnly: r.valid && isUnder(AUTHOR_ONLY_PATHS, pathSegments.join('/')),
-    sort: r.sort === 'recent' ? 'recent' : 'title',
-    mainArticle: r.mainArticle,
-    // The homepage is no category, so its gate is the root node's, read directly.
-    xrdRequirements: Object.assign({}, ...(pathSegments.join('/') ? r.trail : TAG_HIERARCHY.filter(n => !n.slug)).map(n => n.xrd ?? {})),
-    metadataKeys: r.metadataKeys as MetadataKeyDefinition[],
-  };
-}
-
-export const findTagByPath = (pathSegments: string[]): TagNode | null => resolveTagPath(pathSegments).node;
-export const isValidTagPath = (pathSegments: string[]): boolean => resolveTagPath(pathSegments).isValid;
+export const findTagByPath = (pathSegments: string[]): TagNode | null => TAG_TREE.resolve(pathSegments).node;
+export const isValidTagPath = (pathSegments: string[]): boolean => TAG_TREE.resolve(pathSegments).valid;
 /** A tag path's display name: its declared name, else its last segment unslugged. */
 export const tagLabel = (pathSegments: string[]): string =>
   categoryLabel(findTagByPath(pathSegments)?.name) || (pathSegments.at(-1) ?? '').replace(/-/g, ' ');
-export const isAuthorOnlyPath = (tagPath: string): boolean => resolveTagPath(tagPath.split('/')).isAuthorOnly;
+export const isAuthorOnlyPath = (tagPath: string): boolean => isValidTagPath(tagPath.split('/')) && isUnder(AUTHOR_ONLY_PATHS, tagPath);
 export const canEditAuthorOnlyPage = (page: { authorId: string | null; editorIds?: string[] }, userId: string): boolean =>
   page.authorId === userId || (page.editorIds ?? []).includes(userId);
 /**
@@ -259,7 +233,9 @@ export function deleteRight(
 const XRD_DEFAULTS = { create: 10_000, edit: 20_000 } as const;
 
 export function getXrdRequired(action: 'create' | 'edit', tagPath: string): number {
-  return resolveTagPath(tagPath.split('/')).xrdRequirements[action] ?? XRD_DEFAULTS[action];
+  // The homepage is no category, so its gate is the root node's, read directly.
+  const trail = tagPath ? TAG_TREE.resolve(tagPath.split('/')).trail : TAG_HIERARCHY.filter(n => !n.slug);
+  return trail.reduce<number | undefined>((bar, n) => n.xrd?.[action] ?? bar, undefined) ?? XRD_DEFAULTS[action];
 }
 
 /**
@@ -274,18 +250,11 @@ export function xrdGates(action: 'create' | 'edit'): string {
 
 // $XRD requirements are a minimum wallet balance, not a fee — the balance is read, never spent.
 export const XRD_NOT_A_FEE = 'Your XRD is never spent — this is a wallet balance check, not a fee.';
-export const getMetadataKeys = (pathSegments: string[]): MetadataKeyDefinition[] => resolveTagPath(pathSegments).metadataKeys;
+export const getMetadataKeys = (pathSegments: string[]) => TAG_TREE.resolve(pathSegments).metadataKeys as MetadataKeyDefinition[];
 /**
  * The article a page under this tag path is "part of a series on". Inherited,
  * unlike `TagNode.mainArticle` read directly — a category page names *its own*
  * main article, an article names the nearest topic above it.
  */
-export const getMainArticle = (tagPath: string): string | undefined => resolveTagPath(tagPath.split('/')).mainArticle;
-export const getSortOrder = (pathSegments: string[]): SortOrder => resolveTagPath(pathSegments).sort;
-export const getVisibleTags = (hierarchy: TagNode[] = TAG_HIERARCHY): TagNode[] => hierarchy.filter(n => !n.hidden);
-
-/** Every tag path in the tree, depth-first, parents before children, with `hidden` inherited. */
-export const tagPaths = () => TAG_TREE.paths();
-
-/** Tag paths declared hidden — wiki-internal surfaces (operations logs), not article space. */
-export const HIDDEN_TAG_PATHS: string[] = TAG_TREE.hiddenPaths;
+export const getMainArticle = (tagPath: string): string | undefined => TAG_TREE.resolve(tagPath.split('/')).mainArticle;
+export const getSortOrder = (pathSegments: string[]): SortOrder => TAG_TREE.resolve(pathSegments).sort === 'recent' ? 'recent' : 'title';

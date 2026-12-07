@@ -16,13 +16,10 @@ export type {
   SharedFacet,
 } from 'wiki-formant/taxonomy';
 
-// The one place the category URL contract lives. This wiki mounts its
-// categories at the root, which is exactly the shape `defaultHref` encodes.
-export const categoryHref = defaultHref;
-
+// This wiki mounts its categories at the root, the shape `defaultHref` encodes.
 export const taxonomy = createTaxonomy({
   getMetadataKeys: tagPath => getMetadataKeys(tagPath.split('/')),
-  href: categoryHref,
+  href: defaultHref,
 });
 
 export const {

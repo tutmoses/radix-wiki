@@ -11,7 +11,7 @@ import { blocksToMarkdown } from '@/lib/markdown';
 import { prisma } from '@/lib/prisma/client';
 import { pagePath, pageUrl } from '@/lib/utils';
 import { parseChartEvents, type NetworkEvent } from '@/lib/radix/events';
-import { getSortOrder, getMetadataKeys, HIDDEN_TAG_PATHS } from '@/lib/tags';
+import { getSortOrder, getMetadataKeys, TAG_TREE } from '@/lib/tags';
 import type { WikiAuthor, WikiPage, IdeasPage } from '@/types';
 import type { Block, ListBlock, RssFeedBlock } from '@/types/blocks';
 import { blockLimit, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
@@ -30,7 +30,7 @@ import { checklistProgress } from '@/lib/checklist';
  */
 export const store = wikiStore<Block>({
   sql: (query, ...values) => prisma.$queryRawUnsafe(query, ...values),
-  hidden: HIDDEN_TAG_PATHS,
+  hidden: TAG_TREE.hiddenPaths,
 });
 
 // ========== AUTHORS ==========
@@ -383,7 +383,7 @@ function listingMetadata(tagPath: string, meta: Record<string, unknown>) {
 }
 
 /** A Prisma filter for article space: every tag path but the back office. */
-export const NOT_HIDDEN = { notIn: HIDDEN_TAG_PATHS } as const;
+export const NOT_HIDDEN = { notIn: TAG_TREE.hiddenPaths } as const;
 
 /**
  * How this wiki's pages read to an agent: where each lives, its text, and the

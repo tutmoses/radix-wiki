@@ -50,20 +50,23 @@ export interface TokenDetail extends Omit<TokenSummary, 'price' | 'change24h'> {
 /** Single GET against the OciSwap public API. Returns parsed JSON, or null. */
 const ociswap = <T>(path: string, label: string) => fetchJson<T>(`${OCISWAP_API}${path}`, {}, label);
 
-// OciSwap's token objects carry no TVL.
-function parseOciToken(t: any): TokenSummary | null {
-  const address = t?.address ?? t?.resource_address;
+/** An OciSwap token object, as far as it is read. It carries no TVL. */
+type Usd = { usd?: { now?: unknown; '24h'?: unknown } };
+type OciToken = { address?: unknown; resource_address?: unknown; symbol?: string; name?: string; icon_url?: string; price?: Usd; volume?: Usd; market_cap?: Usd & { circulating?: Usd } };
+
+function parseOciToken(t: OciToken): TokenSummary | null {
+  const address = t.address ?? t.resource_address;
   if (!address || typeof address !== 'string') return null;
-  const price = num(t?.price?.usd?.now);
-  const price24h = num(t?.price?.usd?.['24h']);
-  const volume = num(t?.volume?.usd?.['24h']);
-  const marketCap = num(t?.market_cap?.circulating?.usd?.now ?? t?.market_cap?.usd?.now);
+  const price = num(t.price?.usd?.now);
+  const price24h = num(t.price?.usd?.['24h']);
+  const volume = num(t.volume?.usd?.['24h']);
+  const marketCap = num(t.market_cap?.circulating?.usd?.now ?? t.market_cap?.usd?.now);
 
   return {
     address,
-    symbol: t?.symbol ?? '',
-    name: t?.name ?? '',
-    iconUrl: t?.icon_url ?? undefined,
+    symbol: t.symbol ?? '',
+    name: t.name ?? '',
+    iconUrl: t.icon_url,
     price,
     change24h: price24h > 0 && price > 0 ? ((price - price24h) / price24h) * 100 : undefined,
     volume24h: volume > 0 ? volume : undefined,
@@ -72,7 +75,7 @@ function parseOciToken(t: any): TokenSummary | null {
 }
 
 /** OciSwap has shipped the token list under three different keys; accept all. */
-type OciTokenList = { data?: unknown[]; tokens?: unknown[] } & unknown[];
+type OciTokenList = { data?: OciToken[]; tokens?: OciToken[] } & OciToken[];
 
 /**
  * OciSwap's 100 highest-ranked tokens, less the ones nobody traded. Its API ignores sort
@@ -82,7 +85,7 @@ export const TOP_TOKENS_LIMIT = 100;
 
 async function _fetchTopTokens(): Promise<TokenSummary[]> {
   const data = await ociswap<OciTokenList>(`/tokens?limit=${TOP_TOKENS_LIMIT}`, 'top-tokens');
-  const items = Array.isArray(data?.data) ? data.data : Array.isArray(data?.tokens) ? data.tokens : Array.isArray(data) ? data : null;
+  const items = [data?.data, data?.tokens, data].find(Array.isArray);
   // Thrown rather than returned, so the cache keeps no failure and no caller reads
   // "OciSwap did not answer" as "no token traded", which would 404 every traded token's page.
   if (!items) throw new Error('OciSwap did not answer /tokens');
@@ -156,7 +159,7 @@ function roleRows(assignments: RoleAssignments | undefined): TokenRole[] {
 async function _getTokenDetailRaw(address: string): Promise<TokenDetail | null> {
   if (!address.startsWith('resource_')) return null;
   const [oci, ledger] = await Promise.all([
-    fetchAnswer<Record<string, unknown>>(`${OCISWAP_API}/tokens/${address}`, {}, 'token-detail'),
+    fetchAnswer<OciToken>(`${OCISWAP_API}/tokens/${address}`, {}, 'token-detail'),
     postGateway<{ items?: GatewayEntity[] }>('/state/entity/details', { addresses: [address] }, 'token-entity'),
   ]);
 
@@ -280,12 +283,12 @@ async function _fetchDexStats(): Promise<DexStats> {
   // $XRD-denominated throughout: the native unit needs no price oracle to be true later.
   // A week's volume above the 24B maximum supply is Ociswap mispricing a pool, not trade.
   // NaN serialises as null.
-  const volume = num(d?.volume?.xrd?.['7d']);
+  const volume = num(d.volume?.xrd?.['7d']);
   return {
     volume7dXrd: volume > XRD_MAX_SUPPLY ? NaN : volume,
-    swaps7d: num(d?.event_counts?.swap?.['7d']),
-    tvlXrd: num(d?.total_value_locked?.xrd?.now),
-    newPools7d: num(d?.event_counts?.instantiate_pool?.['7d']),
+    swaps7d: num(d.event_counts?.swap?.['7d']),
+    tvlXrd: num(d.total_value_locked?.xrd?.now),
+    newPools7d: num(d.event_counts?.instantiate_pool?.['7d']),
   };
 }
 

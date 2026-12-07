@@ -81,7 +81,7 @@ function PriorityIcon({ value }: { value: string | undefined }) {
  * along, then who has it, by when, and how much talk.
  */
 function BoardCard({ page }: { page: IdeasPage }) {
-  const meta = (page.metadata as PageMetadata) || {};
+  const meta = page.metadata;
   return (
     <Link href={`/${page.tagPath}/${page.slug}`} className="board-card">
       {(meta.workingGroup || meta.priority) && (
@@ -109,7 +109,7 @@ function IdeasListView({ pages, statusFilter, statusOptions }: {
 }) {
   const now = useNow();
   const filtered = useMemo(
-    () => (statusFilter ? pages.filter(p => categoryLabel((p.metadata as PageMetadata)?.status) === statusFilter) : pages),
+    () => (statusFilter ? pages.filter(p => categoryLabel(p.metadata.status) === statusFilter) : pages),
     [pages, statusFilter],
   );
 
@@ -118,7 +118,7 @@ function IdeasListView({ pages, statusFilter, statusOptions }: {
   return (
     <div className="ideas-list">
       {filtered.map(p => {
-        const meta = (p.metadata as PageMetadata) || {};
+        const meta = p.metadata;
         return (
           <Link key={p.id} href={`/${p.tagPath}/${p.slug}`} className="ideas-row">
             <div className="ideas-row-main">
@@ -163,7 +163,7 @@ export default function IdeasView({ tagPath, pages, sort }: { tagPath: string[];
   // The working-group filter both views apply; the list adds its status filter.
   const filtered = useMemo(() => {
     const sorted = sortPages(pages, sort);
-    return groupFilter ? sorted.filter(p => (p.metadata as PageMetadata)?.workingGroup === groupFilter) : sorted;
+    return groupFilter ? sorted.filter(p => p.metadata.workingGroup === groupFilter) : sorted;
   }, [pages, sort, groupFilter]);
 
   const columns = useMemo(
@@ -173,7 +173,7 @@ export default function IdeasView({ tagPath, pages, sort }: { tagPath: string[];
 
   // The groups the cards carry, in the order tags.ts lists them.
   const groups = useMemo(() => {
-    const held = new Set(pages.map(p => (p.metadata as PageMetadata)?.workingGroup));
+    const held = new Set(pages.map(p => p.metadata.workingGroup));
     return (metaKeys.find(k => k.key === 'workingGroup')?.options ?? []).filter(g => held.has(g));
   }, [pages, metaKeys]);
 

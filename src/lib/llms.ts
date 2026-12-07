@@ -10,12 +10,12 @@ import {
   cleanSnippet,
   corpusRoute,
   corpusValidatorsFrom,
-  pageLine as formantPageLine,
+  pageLine,
   textHeaders,
 } from 'wiki-formant/http';
 import { CORPUS_TAG, NOT_HIDDEN, routeTags } from '@/lib/wiki';
 import { prisma } from '@/lib/prisma/client';
-import { TAG_HIERARCHY, tagPaths } from '@/lib/tags';
+import { TAG_HIERARCHY, TAG_TREE } from '@/lib/tags';
 import { categoryLabel, pageUrl } from '@/lib/utils';
 import { describe } from 'wiki-formant/metadata';
 import { openingText } from 'wiki-formant/text';
@@ -46,7 +46,7 @@ export async function corpusSections(tagPath?: string): Promise<CorpusSection[]>
     orderBy: { updatedAt: 'desc' },
   });
   return pages.map(p => {
-    const body = blocksToMarkdown((p.content as unknown as Block[]) || []);
+    const body = blocksToMarkdown(p.content as unknown as Block[]);
     const snippet = describe(openingText(p.content));
     const section = `## ${p.title}\n\nURL: ${pageUrl(p.tagPath, p.slug)}\nUpdated: ${isoDate(p.updatedAt)}\n${snippet ? `Summary: ${cleanSnippet(snippet)}\n` : ''}\n${body}`;
     return { path: `${p.tagPath}/${p.slug}`, tagPath: p.tagPath, section };
@@ -57,28 +57,6 @@ export async function corpusSections(tagPath?: string): Promise<CorpusSection[]>
 const SECTION_NAMES = new Map(
   TAG_HIERARCHY.filter(n => !n.hidden && n.slug).map(n => [n.slug, categoryLabel(n.name)]),
 );
-
-/** One markdown bullet for a page: linked title, cleaned excerpt, and the date an agent diffs on. */
-function pageLine(p: { title: string; tagPath: string | null; slug: string | null; content: unknown; updatedAt: Date }): string {
-  return formantPageLine({
-    title: p.title,
-    url: pageUrl(p.tagPath ?? '', p.slug ?? ''),
-    excerpt: describe(openingText(p.content)),
-    updated: p.updatedAt,
-  });
-}
-
-/**
- * Corpus-wide ETag + Last-Modified from page count and newest update.
- *
- * Aggregated over exactly the rows the document projects. The maintenance log
- * is rewritten several times a day and appears in none of them, so counting it
- * would move the ETag of an unchanged document.
- */
-async function corpusValidators() {
-  const agg = await prisma.wikiPage.aggregate({ _count: true, _max: { updatedAt: true }, where: CORPUS_WHERE });
-  return corpusValidatorsFrom(['llms', agg._count], [agg._max.updatedAt]);
-}
 
 const RECENT_LIMIT = 30;
 
@@ -219,7 +197,7 @@ export async function buildLlmsTxt(): Promise<string> {
 
   // Names raw, emoji and all: this is the browsing index, and the glyph is how
   // the category reads in the sidebar it mirrors.
-  const categories = tagPaths().filter(t => !t.hidden);
+  const categories = TAG_TREE.paths().filter(t => !t.hidden);
 
   return [
     PREAMBLE,
@@ -228,7 +206,8 @@ export async function buildLlmsTxt(): Promise<string> {
     '',
     `The ${RECENT_LIMIT} most recently updated pages.`,
     '',
-    ...recent.map(pageLine),
+    // Each page linked, with its cleaned excerpt and the date an agent diffs on.
+    ...recent.map(p => pageLine({ title: p.title, url: pageUrl(p.tagPath, p.slug), excerpt: describe(openingText(p.content)), updated: p.updatedAt })),
     '',
     '## Sections',
     '',
@@ -249,9 +228,16 @@ export async function buildLlmsTxt(): Promise<string> {
  * /llms.txt under its corpus ETag. It carries `CORPUS_TAG`, which every save
  * expires, because the CDN holds a route handler by its `s-maxage` alone: the
  * recent-pages list outlived each edit by the edge window.
+ *
+ * The ETag is the page count and newest update over exactly the rows the
+ * document projects. The maintenance log is rewritten several times a day and
+ * appears in none of them, so counting it would move the ETag of an unchanged document.
  */
 export const llmsTxtRoute = corpusRoute(
-  corpusValidators,
+  async () => {
+    const agg = await prisma.wikiPage.aggregate({ _count: true, _max: { updatedAt: true }, where: CORPUS_WHERE });
+    return corpusValidatorsFrom(['llms', agg._count], [agg._max.updatedAt]);
+  },
   buildLlmsTxt,
   (etag, lastModified) => ({ ...textHeaders(etag, lastModified), ...routeTags(CORPUS_TAG) }),
 );

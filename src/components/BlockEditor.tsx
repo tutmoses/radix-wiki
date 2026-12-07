@@ -12,7 +12,7 @@ import {
 import { CHART_RANGES, type ChartRange } from 'wiki-formant/chart';
 import { Plus, Trash2, Copy, ChevronUp, ChevronDown, Upload, Minus, Code, Quote, Bold, Italic, Link2, Unlink, Heading2, Heading3, Heading4, List, ListOrdered, ListChecks, TableIcon, Globe, LayoutList, Info, Undo2, Redo2 } from 'lucide-react';
 import { categoryLabel, cn, tipAddress } from '@/lib/utils';
-import { TAG_TREE, tagPaths } from '@/lib/tags';
+import { TAG_TREE } from '@/lib/tags';
 import { useFetch, useStore } from '@/hooks';
 import { BLOCK_META, INSERTABLE_BLOCKS, ATOMIC_BLOCK_TYPES, createBlock, duplicateBlock } from '@/lib/block-utils';
 import { EMBED_HOSTS } from '@/lib/embed';
@@ -87,7 +87,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Write content..
 type EditProps<T extends Block> = { block: T; onUpdate: (b: T) => void };
 
 // Every category a list may name, as its trail: "Contents › Tech › Releases".
-const SECTIONS = tagPaths().filter(t => t.path).map(t => ({
+const SECTIONS = TAG_TREE.paths().filter(t => t.path).map(t => ({
   value: t.path,
   label: TAG_TREE.crumbs(t.path).map(c => categoryLabel(c.label)).join(' › '),
 }));
