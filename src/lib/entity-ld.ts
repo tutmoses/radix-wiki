@@ -33,13 +33,15 @@ const WEEK_IN_REVIEW = {
   url: `${SITE_URL}/blog/${SERIES_SLUG}`,
 };
 
-/** Data the wiki publishes, as a schema.org Dataset: `fields` say what it holds and where, the rest is the same for all of them. */
+/**
+ * Data the wiki publishes, as a schema.org Dataset: `fields` say what it holds and where, the rest is the same for all of them.
+ * No `isPartOf`: Google's Dataset rich result takes only a URL or a parent Dataset there, never the WebSite.
+ */
 export const datasetLd = (fields: { name: string; description: string; url: string; keywords: string[]; [key: string]: unknown }): LdNode => ({
   '@context': 'https://schema.org',
   '@type': 'Dataset',
   creator: SITE_REFS.organization,
   publisher: SITE_REFS.organization,
-  isPartOf: SITE_REFS.website,
   license: WIKI_LICENSE.url,
   isAccessibleForFree: true,
   ...fields,
