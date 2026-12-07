@@ -3,8 +3,11 @@
 'use client';
 
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type HTMLAttributes } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
+import dynamic from 'next/dynamic';
 import { cn } from '@/lib/utils';
+
+// Its own chunk: every page loads this module, and only a tip jar draws a code.
+const QRCodeSVG = dynamic(() => import('qrcode.react').then(m => m.QRCodeSVG));
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 type ButtonSize = 'sm' | 'md' | 'lg';

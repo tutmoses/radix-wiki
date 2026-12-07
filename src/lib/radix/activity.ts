@@ -174,7 +174,10 @@ export type LedgerDayPoint = Omit<DayTotals, 'stateVersion'> & { time: number };
 export const getLedgerDays = unstable_cache(
   async (): Promise<LedgerDayPoint[]> => {
     const rows = await prisma.ledgerDay.findMany({ orderBy: { day: 'asc' }, omit: { stateVersion: true } });
-    return rows.map(({ day, ...totals }) => ({ time: day.getTime() / 1000, ...totals }));
+    // Cents of an $XRD are the finest a chart draws; every digit past them is page weight.
+    const xrd = (n: number) => Math.round(n * 100) / 100;
+    return rows.map(({ day, feesXrd, burnedXrd, royaltiesXrd, ...totals }) =>
+      ({ time: day.getTime() / 1000, ...totals, feesXrd: xrd(feesXrd), burnedXrd: xrd(burnedXrd), royaltiesXrd: xrd(royaltiesXrd) }));
   },
   ['ledger-days-v1'],
   { revalidate: 3600, tags: ['ledger-days'] },
