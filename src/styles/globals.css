@@ -833,7 +833,7 @@
   .link-grid-group h3 { margin-top: 0; margin-bottom: 0.75rem; border-bottom-width: 0; border-bottom-style: solid; font-size: var(--text-h4); font-weight: var(--font-weight-medium); }
 
   /* ===== NEWS TICKER ===== */
-  /* Latest News on the homepage: one line under the banner that scrolls by itself
+  /* Latest News under every banner: one line that scrolls by itself
      and holds still under the pointer or keyboard focus. The track is the list
      twice, slid left by one copy. Asked for less motion, it stops and the reader
      scrolls the one copy. */

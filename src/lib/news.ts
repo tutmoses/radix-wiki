@@ -1,7 +1,10 @@
-// src/lib/news.ts — the homepage's Latest News, read out of the block that stores it.
+// src/lib/news.ts — Latest News, read out of the article that stores it.
 
 import { describe } from 'wiki-formant/metadata';
 import type { Block } from '@/types/blocks';
+
+/** The article the news lives in, served at /news (`ROOT_ARTICLES`). */
+export const NEWS_PAGE = { tagPath: 'blog', slug: 'latest-news' } as const;
 
 export interface NewsItem {
   /** The bold opening: a dated item's day, a pinned one's topic. Empty on the closing line. */
@@ -12,8 +15,8 @@ export interface NewsItem {
   href?: string | undefined;
 }
 
-/** The stored section's heading. The block that carries it is the news; the ticker's own heading takes the id. */
-const HEADING = /<h2[^>]*id="latest-news"[^>]*>[\s\S]*?<\/h2>/;
+export interface News { items: NewsItem[]; closing?: NewsItem }
+
 /** The most the ticker shows of an item whose first sentence runs long. */
 const HEADLINE = 110;
 const hrefs = (html: string) => [...html.matchAll(/<a\s[^>]*?href="([^"]+)"/g)].map(m => m[1] ?? '');
@@ -28,28 +31,17 @@ function newsItem(html: string): NewsItem {
   };
 }
 
-/**
- * A homepage's blocks as its news and everything else. The news block holds a
- * pinned list, a dated list after it, and a closing paragraph; `section` is
- * that block in full without its heading, which /news draws whole.
- */
-export function splitNews(content: Block[]): { items: NewsItem[]; closing?: NewsItem; section?: Block; blocks: Block[] } {
-  const block = content.find(b => b.type === 'content' && HEADING.test(b.text || ''));
-  if (block?.type !== 'content') return { items: [], blocks: content };
-  const section = (block.text || '').replace(HEADING, '');
-  const items = [...section.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(m => newsItem(m[1] ?? ''));
-  const closing = section.replace(/<ul[\s\S]*?<\/ul>/g, '').match(/<p[^>]*>([\s\S]*?)<\/p>/)?.[1];
-  return {
-    items,
-    ...(closing && { closing: newsItem(closing) }),
-    section: { ...block, text: section },
-    blocks: content.filter(b => b !== block),
-  };
+/** The news article's prose as its items, pinned then dated, and the closing line after the lists. */
+export function readNews(content: Block[]): News {
+  const html = content.map(b => (b.type === 'content' ? b.text || '' : '')).join('\n');
+  const items = [...html.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map(m => newsItem(m[1] ?? ''));
+  const closing = [...html.replace(/<ul[\s\S]*?<\/ul>/g, '').matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)].at(-1)?.[1];
+  return { items, ...(closing && { closing: newsItem(closing) }) };
 }
 
 /** An item's first sentence, which is its headline, without the full stop a headline does not take. */
 const headline = (text: string) => describe(text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text, HEADLINE).replace(/\.$/, '');
 
 /** The news as the ticker carries it: every item, then the closing line, each as its headline. */
-export const tickerNews = ({ items, closing }: Pick<ReturnType<typeof splitNews>, 'items' | 'closing'>): NewsItem[] =>
+export const tickerNews = ({ items, closing }: News): NewsItem[] =>
   [...items, ...(closing ? [closing] : [])].map(item => ({ ...item, text: headline(item.text) }));

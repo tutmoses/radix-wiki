@@ -13,7 +13,7 @@ import { rankRelated, taxonomy } from '@/lib/taxonomy';
 import { categoryView } from 'wiki-formant/category';
 import { findTagByPath, getMainArticle, getSortOrder, isWithin, tagLabel, TAG_TREE, type SortOrder } from '@/lib/tags';
 import { highlightBlocks } from '@/lib/highlight';
-import { splitNews, tickerNews, type NewsItem } from '@/lib/news';
+import { tickerNews, type NewsItem } from '@/lib/news';
 import { processBlocks } from '@/lib/html';
 import { sanitizePage } from '@/lib/sanitize';
 import { NowProvider } from '@/lib/now';
@@ -25,8 +25,6 @@ import { STATIC_PAGES } from '@/lib/static-pages';
 import { prisma } from '@/lib/prisma/client';
 import { PageView, HomepageView, CategoryView, HistoryView, type RelatedPages } from './PageContent';
 import { PageSkeleton } from '@/components/AuthRequired';
-import { BlockRenderer } from '@/components/BlockRenderer';
-import { Breadcrumbs } from '@/components/Breadcrumbs';
 import dynamic from 'next/dynamic';
 
 const IdeasView = dynamic(() => import('./IdeasView'), { loading: () => <PageSkeleton /> });
@@ -409,17 +407,6 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   if (parsed.type === 'invalid') notFound();
 
   if (parsed.type === 'search') return <SearchView query={str((await searchParams).q) ?? ''} />;
-  if (parsed.type === 'news') {
-    // The homepage's news block whole: every item at full length, which the ticker cuts to headlines.
-    const { section } = splitNews((await withProcessedContent(await getHomepage()))?.content ?? []);
-    return (
-      <div className="stack">
-        <Breadcrumbs path={['news']} leafTitle="Latest News" />
-        <h1 id="news">Latest News</h1>
-        {section ? <BlockRenderer content={[section]} /> : <EmptyState title="No news yet." />}
-      </div>
-    );
-  }
   if (parsed.type === 'maintenance') return <MaintenanceView queues={await getMaintenanceQueues()} />;
   if (parsed.type === 'stats') {
     const query = await searchParams;
@@ -435,13 +422,11 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   }
 
   if (parsed.type === 'homepage') {
-    const page = await withProcessedContent(await getHomepage());
-    // The news leaves the article for the ticker under the banner, which carries headlines only.
-    const news = splitNews(page?.content ?? []);
+    const [page, news] = await Promise.all([getHomepage().then(withProcessedContent), getNews()]);
     return (
       <>
         {homepageLd(page, news.items).map(data => <JsonLd key={String(data['@id'])} data={data} />)}
-        <HomepageView page={page && { ...page, content: news.blocks }} news={tickerNews(news)} />
+        <HomepageView page={page} news={tickerNews(news)} />
       </>
     );
   }
@@ -511,7 +496,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
           tagPath={tagSegments} pages={pages} sort={sort} total={total}
           facetGroups={facets} filters={filters}
           letters={letters} letter={letter} clearHref={clearHref} subcategories={subcategories} mainArticle={mainArticle}
-          hub={hub} news={hub ? await getNews() : []} nowMs={nowMs}
+          hub={hub} news={hub ? tickerNews(await getNews()) : []} nowMs={nowMs}
         />
       </>
     );
@@ -563,7 +548,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     <>
       {ld && <JsonLd data={ld.article} />}
       {ld?.faq && <JsonLd data={ld.faq} />}
-      <PageView page={page} tagPath={parsed.tagPath} slug={parsed.slug} isEditMode={parsed.suffix === 'edit'} related={related} series={series} news={page && parsed.suffix !== 'edit' ? await getNews() : []} nowMs={nowMs} />
+      <PageView page={page} tagPath={parsed.tagPath} slug={parsed.slug} isEditMode={parsed.suffix === 'edit'} related={related} series={series} news={page && parsed.suffix !== 'edit' ? tickerNews(await getNews()) : []} nowMs={nowMs} />
     </>
   );
 }

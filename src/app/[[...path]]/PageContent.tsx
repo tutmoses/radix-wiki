@@ -211,7 +211,7 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
         <PageActions className="justify-end" {...(isAuthenticated && { editHref: '/edit' })} historyHref="/history" />
         <h1 className="sr-only">Radix ($XRD) – The Radix DLT Crypto Wiki</h1>
       </Banner>
-      <NewsTicker items={news} id="latest-news" />
+      <NewsTicker items={news} />
       {infobox && infoboxHasContent(infobox) ? (
         <div className="page-with-infobox">
           <div className="page-main-content stack">{mainContent}</div>

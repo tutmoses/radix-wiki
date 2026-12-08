@@ -5,6 +5,7 @@
 // Data list in llms.txt.
 
 import { SITE_NAME } from '@/lib/site';
+import { NEWS_PAGE } from '@/lib/news';
 
 interface StaticPage {
   /** Path under the site root — the homepage's is ''. Spelled out because the type doesn't: charts-validators lives at /charts/validators. */
@@ -32,8 +33,6 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   charts: { path: 'charts', title: 'Charts', description: 'Live Radix network charts: daily activity since Babylon, the $XRD price, staking and OciSwap trading week by week, top tokens and validators.', changeFrequency: 'daily', priority: 0.7 },
   'charts-validators': { path: 'charts/validators', title: 'Validators', description: 'Every Radix validator with its stake, fee, pending fee changes, 7-day uptime and owner stake, and how concentrated staking is.', changeFrequency: 'daily', priority: 0.7 },
   'charts-tokens': { path: 'charts/tokens', title: 'Tokens', description: 'Radix tokens traded on OciSwap in the last 24 hours, by volume, with price and 24h change.', changeFrequency: 'daily', priority: 0.7 },
-  // Every Latest News item in full; the ticker under each banner carries only their headlines.
-  news: { path: 'news', title: 'Latest News', description: 'Radix news the wiki tracks: conditions that hold today, such as open votes and exchange status, then the 20 latest events, each with its source.', changeFrequency: 'daily', priority: 0.7 },
   // Maintenance is a work queue, hidden the way Wikipedia hides its
   // maintenance categories.
   search: { path: 'search', title: 'Search', description: 'Search the community-maintained RADIX Wiki.', noindex: true },
@@ -55,7 +54,8 @@ export const STATIC_PATH_TYPES = new Map(
 
 /**
  * Articles served at the site root instead of under their category: the legal
- * pages, at the addresses every sibling site uses and a directory listing pins.
+ * pages, at the addresses every sibling site uses and a directory listing pins,
+ * and Latest News, where the ticker under every banner links.
  * The row keeps its tag path, so the API, MCP and history address it by that;
  * `pagePath` hands out the short address and the proxy retires the long one.
  */
@@ -64,6 +64,7 @@ export const ROOT_ARTICLES = new Map([
   ['privacy', 'contents/resources/legal/privacy-policy'],
   ['terms', 'contents/resources/legal/terms-of-use'],
   ['acceptable-use', 'contents/resources/legal/acceptable-use-policy'],
+  ['news', `${NEWS_PAGE.tagPath}/${NEWS_PAGE.slug}`],
 ]);
 export const ROOT_ADDRESS = new Map([...ROOT_ARTICLES].map(([short, path]) => [path, short]));
 

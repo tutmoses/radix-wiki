@@ -16,7 +16,7 @@ type Suffix = typeof SUFFIXES[number];
 export const isReservedSlug = (tagPath: string, slug: string): boolean => reservedIn(TREE, tagPath, slug, SUFFIXES);
 
 type ParsedPath = { tagPath: string; slug: string; suffix: Suffix | null } & (
-  | { type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'search' | 'news' | 'maintenance' | 'stats' | 'charts' | 'charts-validators' | 'charts-tokens' | 'invalid' }
+  | { type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'search' | 'maintenance' | 'stats' | 'charts' | 'charts-validators' | 'charts-tokens' | 'invalid' }
   | { type: 'token-detail'; tokenAddress: string }
 );
 
