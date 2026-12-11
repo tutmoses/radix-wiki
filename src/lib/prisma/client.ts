@@ -3,12 +3,12 @@
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import pg from 'pg';
-import { pgPoolConfig } from 'wiki-formant/db';
+import { pgPoolConfig, pgSchema } from 'wiki-formant/db';
 import { shortenAddress } from '@/lib/utils';
 
 function buildClient() {
   // Sized by which Supabase pooler the URL names; the reasoning is with `pgPoolConfig`.
-  const adapter = new PrismaPg(new pg.Pool(pgPoolConfig(process.env.DATABASE_URL)));
+  const adapter = new PrismaPg(new pg.Pool(pgPoolConfig(process.env.DATABASE_URL)), pgSchema(process.env.DATABASE_URL));
 
   return new PrismaClient({
     adapter,

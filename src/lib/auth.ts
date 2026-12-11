@@ -2,11 +2,13 @@
 //
 // The challenge, the wallet's proof of it and the HS256 token are
 // `wiki-formant/rola`, shared with caper. What is this wiki's own is the
-// session: a `Session` row behind a seven-day cookie, so signing out revokes
+// session: a `Session` row behind a seven-day cookie, kept as the token's
+// SHA-256 so a copy of the table opens no session, and signing out revokes
 // the token (signing out everywhere, every token the user holds), and the same
 // token taken as a Bearer header by agents. A passkey (`@/lib/passkey`) opens
 // the same session, with no address in it until its user connects a wallet.
 
+import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { bearerToken, createRola, sessionSecret, signSession, verifySession } from 'wiki-formant/rola';
 import { prisma } from '@/lib/prisma/client';
@@ -29,6 +31,7 @@ const COOKIE = 'radix_wiki_session';
 export const SESSION_SEC = 7 * 24 * 60 * 60;
 export const CHALLENGE_TTL_SEC = parseInt(process.env.CHALLENGE_EXPIRATION || '300', 10);
 const secret = sessionSecret(process.env.JWT_SECRET);
+const hash = (token: string) => createHash('sha256').update(token).digest('base64url');
 
 export const { generateChallenge, verifySignedChallenge } = createRola({
   expectedOrigin: RADIX_CONFIG.applicationUrl,
@@ -42,7 +45,7 @@ export const { generateChallenge, verifySignedChallenge } = createRola({
 async function verifyToken(token: string): Promise<AuthSession | null> {
   const claims = await verifySession<SessionClaims>(token, secret);
   if (!claims) return null;
-  const session = await prisma.session.findUnique({ where: { token } });
+  const session = await prisma.session.findUnique({ where: { tokenHash: hash(token) } });
   if (!session || session.expiresAt < new Date()) {
     if (session) await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
     return null;
@@ -69,7 +72,7 @@ export async function createSession(user: SessionUser): Promise<{ token: string;
   };
   const token = await signSession(claims, secret, SESSION_SEC);
   const expiresAt = new Date(Date.now() + SESSION_SEC * 1000);
-  await prisma.session.create({ data: { userId: user.id, token, expiresAt } });
+  await prisma.session.create({ data: { userId: user.id, tokenHash: hash(token), expiresAt } });
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -100,7 +103,7 @@ export async function destroySession(everywhere = false): Promise<void> {
   const token = jar.get(COOKIE)?.value;
   if (token) {
     const session = everywhere ? await verifyToken(token) : null;
-    await prisma.session.deleteMany({ where: session ? { userId: session.userId } : { token } });
+    await prisma.session.deleteMany({ where: session ? { userId: session.userId } : { tokenHash: hash(token) } });
   }
   jar.delete(COOKIE);
 }
