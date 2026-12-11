@@ -41,7 +41,7 @@
     "rehype-stringify": "^10.0.1",
     "sharp": "^0.35.3",
     "unified": "^11.0.5",
-    "wiki-formant": "^0.160.1",
+    "wiki-formant": "^0.161.0",
     "zustand": "^5.0.7"
   },
   "devDependencies": {
