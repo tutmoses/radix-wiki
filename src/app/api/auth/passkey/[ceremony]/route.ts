@@ -5,9 +5,8 @@
 // with the authenticator's `response` it verifies it and opens the session.
 
 import { NextRequest } from 'next/server';
-import { clientKey } from 'wiki-formant/rate-limit';
 import { errors, handleRoute, json } from 'wiki-formant/http';
-import { IP_LIMITS, overBudget, type RouteContext } from '@/lib/api';
+import { IP_LIMITS, overSharedBudget, type RouteContext } from '@/lib/api';
 import { createSession, getSession, sessionJson } from '@/lib/auth';
 import { cleanName, login, loginOptions, NAME_MAX, register, registrationOptions } from '@/lib/passkey';
 
@@ -19,7 +18,7 @@ export async function POST(request: NextRequest, { params }: RouteContext<{ cere
     const body = await request.json().catch(() => ({})) as { name?: unknown; response?: any };
     // Options are what cost a row and, for a new name, lead to an account: they carry the budget.
     if (!body.response) {
-      const limited = overBudget(clientKey('passkey', request.headers), IP_LIMITS.challenge);
+      const limited = await overSharedBudget('passkey', request.headers, IP_LIMITS.challenge);
       if (limited) return limited;
     }
 

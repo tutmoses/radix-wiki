@@ -28,7 +28,7 @@ import { TAG_TREE, SHARED_PATHS, getMetadataKeys, xrdGates } from '@/lib/tags';
 import { categoryLabel, readSignIn } from '@/lib/utils';
 import { BLOCK_SCHEMA } from '@/lib/block-utils';
 import { REQUEST_BODY_MAX, UPLOAD } from '@/lib/api';
-import { trackFeedback, trackSearch } from '@/lib/track';
+import { sql, trackFeedback, trackSearch } from '@/lib/track';
 import { MCP_SURFACE } from 'wiki-formant/analytics';
 import { generateChallenge, CHALLENGE_TTL_SEC, SESSION_SEC } from '@/lib/auth';
 import { RADIX_CONFIG } from '@/lib/radix/config';
@@ -133,6 +133,7 @@ export const TOOLS: McpToolSpec[] = [
     dAppDefinitionAddress: RADIX_CONFIG.dAppDefinitionAddress,
     origin: RADIX_CONFIG.applicationUrl,
     generateChallenge,
+    sql,
     challengeTtlSec: CHALLENGE_TTL_SEC,
     tokenTtlSec: SESSION_SEC,
     writeTools: 'create_page / edit_page',

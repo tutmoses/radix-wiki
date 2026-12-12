@@ -5,7 +5,8 @@ import { getSession } from '@/lib/auth';
 import { checkBalance, balanceRefusal, type BalanceAction } from '@/lib/radix/balance';
 import { json, errors } from 'wiki-formant/http';
 import { routeTags } from '@/lib/wiki';
-import { rateLimit, rateLimitedResponse, type RateLimitOptions } from 'wiki-formant/rate-limit';
+import { rateLimit, rateLimitedResponse, sharedLimitClient, type HeaderReader, type RateLimitOptions } from 'wiki-formant/rate-limit';
+import { sql } from '@/lib/track';
 import type { ImageFormat } from 'wiki-formant/upload';
 import type { AuthSession } from '@/types';
 
@@ -41,6 +42,13 @@ export const IP_LIMITS = {
 /** The 429 for a caller over `key`'s budget, or null while they are within it. */
 export function overBudget(key: string, opts: RateLimitOptions): Response | null {
   const result = rateLimit(key, opts);
+  return result.ok ? null : rateLimitedResponse(result.retryAfterSec);
+}
+
+/** `overBudget` on the caller's network, held in the database so no instance
+ *  renews it: for what writes a row or leads to an account, as a challenge does. */
+export async function overSharedBudget(prefix: string, headers: HeaderReader, opts: RateLimitOptions): Promise<Response | null> {
+  const result = await sharedLimitClient(sql, prefix, headers, opts);
   return result.ok ? null : rateLimitedResponse(result.retryAfterSec);
 }
 
