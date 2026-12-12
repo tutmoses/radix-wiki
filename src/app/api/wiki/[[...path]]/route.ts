@@ -261,7 +261,8 @@ export async function POST(request: NextRequest, context: RouteContext<PathParam
     const auth = await requireAuth(request, { type: 'create', tagPath });
     if ('error' in auth) return auth.error;
 
-    let slug = body.slug || slugifyHeading(title);
+    // A sent slug is slugified as a rename's is: a `/` or `..` in it makes a row no path reaches.
+    let slug = slugifyHeading(body.slug || title);
     // The empty slug is the category's own hub article, which a create never takes.
     if (!slug) return errors.badRequest('The title has no letters or digits to make a slug from: send a slug');
     // A reserved slug is taken the way an existing page's is: a title like
