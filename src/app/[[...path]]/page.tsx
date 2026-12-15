@@ -20,7 +20,7 @@ import { NowProvider } from '@/lib/now';
 // Payloads carry wallet-authored titles and excerpts, so they go out through
 // `wiki-formant/react-server`'s JsonLd, which escapes an authored `</script>`.
 import { chartsHeadline } from '@/lib/radix/headline';
-import { articleLd, cardUrl, citationsFromReferences, collectionLd, describe, documentTitle, faqPageLd, questionPairs } from 'wiki-formant/metadata';
+import { articleLd, cardUrl, citationsFromReferences, collectionLd, describe, documentTitle, faqPageLd, placedTitle, questionPairs } from 'wiki-formant/metadata';
 import { STATIC_PAGES } from '@/lib/static-pages';
 import { prisma } from '@/lib/prisma/client';
 import { PageView, HomepageView, CategoryView, HistoryView, type RelatedPages } from './PageContent';
@@ -81,6 +81,9 @@ async function isListedToken(address: string) {
   return address in assets || !top || top.some(t => t.address === address);
 }
 
+/** The layout's title template appends this; `placedTitle` counts it. */
+const TITLE_SUFFIX = ` | ${SITE_NAME}`;
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path } = await params;
   const parsed = parsePath(path);
@@ -93,10 +96,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const canonical = `${SITE_URL}/charts/tokens/${parsed.tokenAddress}`;
     const label = token.symbol || token.name || 'Token';
     const fullName = token.name && token.symbol && token.name !== token.symbol ? `${token.name} (${token.symbol})` : (token.name || token.symbol || 'Token');
-    const title = `${label} — Token on Radix`;
-    const baseDesc = `${fullName}. Live price, supply, holders, and trading volume on the Radix network.`;
-    const extraDesc = token.description ? ` ${token.description.replace(/\s+/g, ' ').trim()}` : '';
-    const description = (baseDesc + extraDesc).slice(0, 160);
+    const title = `${label} – Token on Radix`;
+    const baseDesc = `${fullName}, a token on Radix: its live price and 24-hour change, supply, largest holders, on-chain metadata and who can mint, burn or freeze it.`;
+    const description = describe(`${baseDesc} ${token.description ?? ''}`);
     return { title, description, ...ogMetadata({ title, description, url: canonical, type: 'article' }) };
   }
 
@@ -112,7 +114,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const banner = parsed.type === 'homepage' ? (await getHomepage())?.bannerImage : null;
     const og = ogMetadata({ title, description: live ?? description, url, imageTitle, banner });
     return {
-      title: absoluteTitle ? { absolute: title } : title,
+      // The chart pages name the network they chart, as a short article names its section.
+      title: absoluteTitle ? { absolute: title } : placedTitle(title, staticPath?.startsWith('charts') ? 'Radix network' : null, { suffix: TITLE_SUFFIX }),
       description,
       ...(noindex
         ? { robots: NOINDEX_ROBOTS, alternates: { canonical: url } }
@@ -136,7 +139,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const title = hub?.title || categoryName;
     // The SERP form, as on articles: a hub's seoTitle, else the tag's own, so a
     // listing never shares its main article's title.
-    const seoTitle = hub ? documentTitle(hub.title, hub.metadata) : tag?.seoTitle || categoryName;
+    const seoTitle = placedTitle(
+      hub ? documentTitle(hub.title, hub.metadata) : tag?.seoTitle || categoryName,
+      tagSegments.length > 1 ? tagLabel(tagSegments.slice(0, -1)) : 'Radix',
+      { suffix: TITLE_SUFFIX },
+    );
     const description = hubExcerpt || tag?.description
       || `${categoryName} on RADIX Wiki${parentPath ? ` (${parentPath})` : ''} — browse community-maintained pages covering ${categoryName.toLowerCase()} in the Radix DLT ecosystem.`;
     return {
@@ -183,7 +190,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // The short form for the tab and the SERP, where the template spends 13 of the
   // budget on " | RADIX Wiki"; the rule and its reasoning are in the package.
   // Social cards are not length-constrained the same way and keep `title`.
-  const seoTitle = documentTitle(title, page?.metadata);
+  // A one-word project or term gets the shelf it sits on: "RSwap – Ecosystem".
+  const seoTitle = placedTitle(documentTitle(title, page?.metadata), page?.tagPath ? tagLabel(page.tagPath.split('/')) : null, { suffix: TITLE_SUFFIX });
   const snippet = pageDescription(page);
   const sectionName = sectionOf(page?.tagPath);
   // The page's own excerpt where it has one, else its opening block, so the

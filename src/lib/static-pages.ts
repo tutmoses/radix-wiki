@@ -32,7 +32,7 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   homepage: { path: '', title: 'Radix Wiki: $XRD, Scrypto & the Radix DLT Crypto Ecosystem', description: 'Radix is a layer-1 protocol built for DeFi, founded by Dan Hughes and running on Cerberus consensus. The community wiki for $XRD, Scrypto and the Radix Engine.', absoluteTitle: true, imageTitle: SITE_NAME },
   charts: { path: 'charts', title: 'Charts', description: 'Live Radix network charts: daily activity since Babylon, the $XRD price, staking and OciSwap trading week by week, top tokens and validators.', changeFrequency: 'daily', priority: 0.7 },
   'charts-validators': { path: 'charts/validators', title: 'Validators', description: 'Every Radix validator with its stake, fee, pending fee changes, 7-day uptime and owner stake, and how concentrated staking is.', changeFrequency: 'daily', priority: 0.7 },
-  'charts-tokens': { path: 'charts/tokens', title: 'Tokens', description: 'Radix tokens traded on OciSwap in the last 24 hours, by volume, with price and 24h change.', changeFrequency: 'daily', priority: 0.7 },
+  'charts-tokens': { path: 'charts/tokens', title: 'Tokens', description: 'The Radix tokens traded on OciSwap in the last 24 hours, ranked by volume, with each one\'s price and 24-hour change and a page of its own for supply and holders.', changeFrequency: 'daily', priority: 0.7 },
   // Maintenance is a work queue, hidden the way Wikipedia hides its
   // maintenance categories.
   search: { path: 'search', title: 'Search', description: 'Search the community-maintained RADIX Wiki.', noindex: true },
