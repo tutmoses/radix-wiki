@@ -82,7 +82,7 @@ export const TAG_HIERARCHY: TagNode[] = [
           { key: 'website', label: 'Website:', type: 'url' }
         ]},
       { name: 'Resources', slug: 'resources', description: 'Practical resources for Radix users and builders — legal templates, Python scripts, and external tooling references.', children: [
-        { name: 'Legal', slug: 'legal', description: 'Legal templates, terms, and compliance references relevant to building and operating on Radix.' },
+        { name: 'Legal', slug: 'legal', description: "RADIX Wiki's own legal pages: its terms of use, privacy policy and acceptable use policy, which cover reading the wiki and editing it with a Radix wallet." },
         { name: 'Python Scripts', slug: 'python-scripts', description: 'Reusable Python utilities for interacting with the Radix Gateway, Babylon transactions, and on-chain data.' },
       ] },
     ],
@@ -100,15 +100,15 @@ export const TAG_HIERARCHY: TagNode[] = [
     ],
     description: 'Build on Radix — tutorials, guides, design patterns, and API references for Scrypto, transaction manifests, and the Radix stack.',
     children: [
-      { name: 'Getting Started', slug: 'getting-started', description: 'Install Scrypto, write your first blueprint, and deploy to the network.' },
+      { name: 'Getting Started', slug: 'getting-started', description: 'Three steps from nothing to a deployed Scrypto package: installing Scrypto, writing your first blueprint, and deploying it to Stokenet and then mainnet.' },
       { name: 'Scrypto', slug: 'scrypto', mainArticle: 'contents/tech/core-protocols/scrypto-programming-language', seoTitle: 'Scrypto Developer Guides: Resources, Auth and Testing', description: 'Scrypto is Radix’s Rust SDK for writing smart contracts. Tokens and NFTs are resources a contract holds in vaults, rather than balances it records in a table. These guides cover resources, authorization, testing and design patterns.',
         metadataKeys: [
           { key: 'patternType', label: 'Pattern Type:', type: 'text' },
           { key: 'concepts', label: 'Concepts:', type: 'text' },
         ] },
       { name: 'Transactions', slug: 'transactions', mainArticle: 'contents/tech/core-protocols/transaction-manifests', description: 'Transaction manifests, lifecycle, and submission.' },
-      { name: 'Frontend', slug: 'frontend', description: 'Connect wallets, read ledger state, and authenticate users.' },
-      { name: 'Infrastructure', slug: 'infrastructure', description: 'Run a node, use the APIs, and integrate off-ledger services with Radix.' },
+      { name: 'Frontend', slug: 'frontend', description: 'Building the front end of a Radix dApp: the Radix dApp Toolkit, reading ledger state through the Gateway SDK, ROLA authentication and wallet verification.' },
+      { name: 'Infrastructure', slug: 'infrastructure', description: 'Running a Radix node and choosing between the Gateway and Core APIs, with the public endpoints for mainnet and Stokenet, exchange integration and the Rust SDK.' },
       { name: 'AI Agents', slug: 'ai-agents',
         description: 'Building AI agents on Radix — x402 agentic payments, policy-constrained agent wallets, MCP servers, and context packs for coding agents.',
         metadataKeys: TOOL_METADATA_KEYS },

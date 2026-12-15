@@ -304,7 +304,7 @@ async function sync(client, stateOverride) {
       await storeFor(client).save({
         tagPath: TAG, slug: SERIES_SLUG, title: INDEX_TITLE, content, authorId: AUTHOR_ID,
         message: 'Create the Week in Review series index and prediction ledger',
-        metadata: { excerpt: 'Every Radix Week in Review, and a scored record of what the ecosystem predicted.', state },
+        metadata: { excerpt: 'Every Radix Week in Review, and a record of what the ecosystem said would happen, each claim scored against the ledger or its source when its date arrives.', state },
       });
     }
     wrote++;
