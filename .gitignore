@@ -55,3 +55,7 @@ next-env.d.ts
 /prisma/schema/analytics.prisma
 /prisma/schema/passkey.prisma
 /prisma/schema/wiki.prisma
+
+# Filmed and rendered by npx radix-studio
+/studio/.work/
+/studio/out/
