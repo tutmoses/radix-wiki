@@ -490,7 +490,7 @@ export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | n
           </>}
         </div>
         {/* A reserved slug gets a suffix on create and is refused on rename; say so before the save. */}
-        {!isHub && isReservedSlug(tagPath, slugifyHeading(shownSlug)) && (
+        {!isHub && shownSlug && isReservedSlug(tagPath, slugifyHeading(shownSlug)) && (
           <p className="text-small text-text-muted">
             That address belongs to a view or a subcategory of this section, so {isCreating ? 'the page gets a suffix after it' : 'the page cannot move there'}.
           </p>

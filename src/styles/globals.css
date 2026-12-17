@@ -638,7 +638,7 @@
   .toggle-group { display: flex; align-items: center; gap: 1rem; border-radius: var(--radius-lg); background-color: var(--color-surface-2); padding: 0.75rem; }
   .toggle-group-sm { display: flex; align-items: center; gap: 0.25rem; border-radius: var(--radius-md); background-color: var(--color-surface-2); padding: 0.25rem; }
   .toggle-option { border-radius: var(--radius-md); border: 1px solid var(--color-border); padding: 0.25rem 0.75rem; text-transform: capitalize; &:hover { background-color: var(--color-surface-2); } }
-  .toggle-option-active { border-color: var(--color-accent); background-color: var(--color-accent); color: var(--color-surface-0); }
+  .toggle-option-active { &, &:hover { border-color: var(--color-accent); background-color: var(--color-accent); color: var(--color-surface-0); } }
   .toggle-option-sm { cursor: pointer; border-radius: var(--radius); padding: 0.375rem; color: var(--color-text-muted); transition: var(--transition-colors); &:hover { color: var(--color-text); } }
 
   /* The editor's code block language selector is base.css's `.code-block-*`, on the `--ui-*` and `--code-*` tokens. */

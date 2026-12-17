@@ -143,8 +143,8 @@ export function Header() {
           pending={<div className="user-pill"><Loader2 size={14} className="animate-spin" /><span className="hidden sm:inline">Connecting...</span></div>}
           avatar={<UserAvatar seed={user?.id || walletData?.accounts[0]?.address || ''} size="md" />}
           signIn={
-            // Signing in unmounts this menu, which shuts it.
-            <Menu label="Sign in" className="signin-menu" triggerClassName="btn btn-primary px-3 py-1.5" trigger="Sign in">
+            // Keyed, so signing in unmounts this menu, which shuts it: unkeyed, React keeps its open popover for the account's.
+            <Menu key="sign-in" label="Sign in" className="signin-menu" triggerClassName="btn btn-primary px-3 py-1.5" trigger="Sign in">
               {authStatus === 'unreadable' && <div className="menu__label">{SESSION_UNREADABLE}</div>}
               <SignInOptions />
             </Menu>
