@@ -109,8 +109,11 @@ function wirFigure(snap, prior, series, dev, devPrior) {
   b += oci.volume7dXrd != null
     ? statCard(L + cw + gap, y1, cw, 'OCISWAP 7D VOLUME', `${compact(oci.volume7dXrd)} XRD`,
       d(oci.volume7dXrd, prior?.ociswap?.volume7dXrd), `${fmt(oci.swaps7d)} swaps`)
-    : statCard(L + cw + gap, y1, cw, 'OCISWAP 7D SWAPS', fmt(oci.swaps7d), '',
-      'volume unreadable: Ociswap misprices a pool');
+    : oci.swaps7d != null
+      ? statCard(L + cw + gap, y1, cw, 'OCISWAP 7D SWAPS', fmt(oci.swaps7d), '',
+        'volume unreadable: Ociswap misprices a pool')
+      : statCard(L + cw + gap, y1, cw, 'REGISTERED VALIDATORS', `${snap.registered}`, '',
+        `${snap.active} of them in the active set`);
 
   // ---- two stacked sections: stake concentration, then fees in motion.
   // Side by side at 760 leaves the fee cards narrower than their own text, so each
@@ -203,10 +206,10 @@ function wirFigure(snap, prior, series, dev, devPrior) {
       `${dev.partial ? '≥' : ''}${compact(dev.additions + dev.deletions)}`, '',
       `+${compact(dev.additions)} / -${compact(dev.deletions)}`);
     const busiest = Object.values(dev.repos || {}).length
-      ? [...dev.repos].filter((r) => !r.error).sort((a2, b2) => b2.commits - a2.commits)[0]
+      ? [...dev.repos].filter((r) => r.commits).sort((a2, b2) => b2.commits - a2.commits)[0]
       : null;
     b += statCard(L, dy2, dcw, 'BUSIEST REPOSITORY',
-      busiest ? busiest.label : '\u2014', '', busiest ? `${fmt(busiest.commits)} commits` : '');
+      busiest ? busiest.label : 'none', '', `${fmt(busiest?.commits ?? 0)} commits`);
     // Across repositories the answer is the union of the days, not the busiest
     // repository's count; older readings carry no perDay, so fall back to that.
     const dayUnion = new Set();
