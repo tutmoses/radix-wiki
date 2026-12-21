@@ -40,7 +40,7 @@ export const IP_LIMITS = {
 } satisfies Record<string, RateLimitOptions>;
 
 /** The 429 for a caller over `key`'s budget, or null while they are within it. */
-export function overBudget(key: string, opts: RateLimitOptions): Response | null {
+function overBudget(key: string, opts: RateLimitOptions): Response | null {
   const result = rateLimit(key, opts);
   return result.ok ? null : rateLimitedResponse(result.retryAfterSec);
 }
