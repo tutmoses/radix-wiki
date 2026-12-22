@@ -7,7 +7,7 @@ import { SITEMAP_PAGES } from '@/lib/static-pages';
 import { pageUrl } from '@/lib/utils';
 import { SITE_URL } from '@/lib/site';
 import { treeSitemap } from 'wiki-formant/sitemap';
-import { NOT_HIDDEN, getAssetPages } from '@/lib/wiki';
+import { NOT_HIDDEN } from '@/lib/wiki';
 
 // Rendered per request, never `revalidate`: Vercel never regenerates a metadata
 // route's ISR prerender, so an hourly sitemap would freeze at each deploy (STRUCTURE.md S13).
@@ -25,18 +25,11 @@ function pagePriority(tagPath: string): number {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Hidden paths are wiki-internal: the maintenance log keeps its URL but is
   // not article space, and its rewrites would date every category above it as changed.
-  const [pages, assetPages] = await Promise.all([
-    prisma.wikiPage.findMany({
-      where: { tagPath: NOT_HIDDEN },
-      select: { tagPath: true, slug: true, updatedAt: true },
-      orderBy: { updatedAt: 'desc' },
-    }),
-    getAssetPages().catch(() => ({})),
-  ]);
-  // A token page earns a row when a wiki article documents the token: most other resources
-  // are pages with nothing to say. Not OciSwap's traded list either, which would put a
-  // third-party API call behind every sitemap fetch.
-  const tokenAddresses = Object.keys(assetPages).filter(a => a.startsWith('resource_'));
+  const pages = await prisma.wikiPage.findMany({
+    where: { tagPath: NOT_HIDDEN },
+    select: { tagPath: true, slug: true, updatedAt: true },
+    orderBy: { updatedAt: 'desc' },
+  });
 
   // The root tag is the homepage, already the first row.
   const categoryPaths = TAG_TREE.paths().filter(t => t.path && !t.hidden).map(t => t.path);
@@ -48,18 +41,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Only pages that can be indexed belong here: Search Console files a text index or
   // feed as "crawled, currently not indexed". The feeds are <link rel="alternate"> in the layout, and llms.txt is the
-  // address every agent tries first.
+  // address every agent tries first. Token charts are left out: Google leaves nearly all of them
+  // uncrawled, and each token's article is the page that should rank.
   return [
     { url: SITE_URL, lastModified: latest, changeFrequency: 'daily', priority: 1 },
     ...SITEMAP_PAGES.map(p => ({
       url: `${SITE_URL}/${p.path}`,
       changeFrequency: p.changeFrequency,
       priority: p.priority,
-    })),
-    ...tokenAddresses.map(address => ({
-      url: `${SITE_URL}/charts/tokens/${address}`,
-      changeFrequency: 'daily' as const,
-      priority: 0.5,
     })),
     // Each category dated by its newest page; a hub article (empty slug) dates
     // its category and takes no row of its own, since its URL is the category's.
