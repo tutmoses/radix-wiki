@@ -269,9 +269,8 @@ export function serverConfig(request: Request): McpServerConfig {
   return {
     serverInfo: SERVER_INFO,
     instructions: INSTRUCTIONS,
-    tools: TOOLS.map(({ name, title, description, inputSchema, annotations, handler }) => ({
-      name, title, description, inputSchema, annotations, handler: handler ?? handlers[name]!,
-    })),
+    // Spread, not rebuilt: send_feedback carries the recorder failed calls are filed through.
+    tools: TOOLS.map(tool => ({ ...tool, handler: tool.handler ?? handlers[tool.name]! })),
     resources: RESOURCES,
     prompts: PROMPTS,
     answer: { tool: 'search_wiki', argument: 'query' },
