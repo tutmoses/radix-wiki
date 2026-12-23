@@ -41,10 +41,8 @@ import { CARD, SITE_DESCRIPTION, SITE_NAME, SITE_REFS, SITE_URL, WIKI_LICENSE } 
 import { ogMetadata } from '@/lib/og';
 import { articleType, aboutEntity, articleGraphProps, articleLearningProps, datasetLd } from '@/lib/entity-ld';
 import { getTokenDetail, getTopTokens } from '@/lib/radix/tokens';
-import type { Block } from '@/types/blocks';
 import type { WikiPage } from '@/types';
-import { BLOCK_SHAPE, leafBlocks } from '@/lib/block-utils';
-import { someBlock } from 'wiki-formant/blocks';
+import { leafBlocks } from '@/lib/block-utils';
 
 export async function generateStaticParams() {
   const pages = await prisma.wikiPage.findMany({ select: { tagPath: true, slug: true } });
@@ -373,21 +371,6 @@ function categoryLd(name: string, url: string, items: ({ title: string; tagPath:
   });
 }
 
-/**
- * Whether a page's blocks contain a link to exactly `href`. Matched against the
- * block texts rather than `JSON.stringify(content)`: the serialised form escapes
- * the quotes this depends on, so the closing quote never matches and every path
- * looks linked.
- */
-function linksTo(content: unknown, href: string): boolean {
-  const needle = `href="${href}"`;
-  return Array.isArray(content) && someBlock(
-    content as Block[],
-    b => 'text' in b && typeof b.text === 'string' && b.text.includes(needle),
-    BLOCK_SHAPE.containers,
-  );
-}
-
 const VALID_SORTS = new Set<string>(['title', 'recent']);
 
 // Read the clock once, here on the server, and hand it to the views: as a prop
@@ -478,28 +461,19 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     // each subcategory holds, so a container does not flatten its subtree into
     // a second grid beneath them. Count, sort, facets, letter and cards are
     // `wiki-formant/category`, the view miow's wikis draw too.
-    const { sort, total, pages, filters, letter, facets, letters, clearHref, sections: allSubcategories } = await categoryView(
+    const { sort, total, pages, filters, letter, facets, letters, clearHref, sections: subcategories } = await categoryView(
       { tree: TAG_TREE, taxonomy, pages: { list: (t, { sort, limit }) => getCategoryPages(t, sort, limit), subtree: getSubtreeRefs } },
       parsed.tagPath, query,
     );
-    const visibleChildren = (tag?.children ?? []).filter(c => !c.hidden);
     // A hub article heads its own category, so the pointer to a main article
     // elsewhere is only for the categories that don't have one.
     const hub = await withProcessedContent(await getCategoryHub(parsed.tagPath));
     const mainArticle = !hub && tag?.mainArticle ? await getPageRef(tag.mainArticle) : null;
 
-    // An article that links every one of its own subsections is already the
-    // index, and the card grid under it is the same navigation twice. The rail
-    // carries the tree either way. A hub that routes to only some of its
-    // sections keeps the grid, so navigation is never silently lost.
-    const routedByHub = !!hub && visibleChildren.length > 0
-      && visibleChildren.every(c => linksTo(hub.content, `/${parsed.tagPath}/${c.slug}`));
-    const subcategories = routedByHub ? [] : allSubcategories;
-
     return (
       <>
         {hub && <JsonLd data={pageLd(hub, categoryUrl, await getTitleIndex()).article} />}
-        <JsonLd data={categoryLd(categoryName, categoryUrl, pages.length ? pages : allSubcategories, tag?.description)} />
+        <JsonLd data={categoryLd(categoryName, categoryUrl, pages.length ? pages : subcategories, tag?.description)} />
         <CategoryView
           tagPath={tagSegments} pages={pages} sort={sort} total={total}
           facetGroups={facets} filters={filters}
