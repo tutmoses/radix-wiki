@@ -20,7 +20,7 @@ import {
   isLockedPage, argOf, fmt as fmtOr, compact as compactOr, delta, gapDays, withClient, embedFigure, readPage,
 } from './wiki-utils.ts';
 import { C, MONO, t, wrap, paras, card, sectionLabel, frame, figureBlock, renderPngs } from '../brand-assets/kit.mjs';
-import { WEEKLY_PAGE } from '../src/lib/week-in-review.ts';
+import { HEADINGS, WEEKLY_PAGE } from '../src/lib/week-in-review.ts';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(REPO, 'brand-assets/wir');
@@ -297,8 +297,8 @@ async function embed(client) {
     // After the ledger section if the essay has one; otherwise above Sources; then above the nav.
     place: (blocks) => {
       const has = (b, s) => b.type === 'content' && typeof b.text === 'string' && b.text.includes(s);
-      const ledger = blocks.findIndex((b) => has(b, '>The week on the ledger'));
-      const sources = blocks.findIndex((b) => has(b, '<h2>Sources'));
+      const ledger = blocks.findIndex((b) => has(b, `>${HEADINGS.ledger}`));
+      const sources = blocks.findIndex((b) => has(b, `<h2>${HEADINGS.sources}`));
       const nav = blocks.findIndex((b) => has(b, 'Radix Week in Review series:'));
       return ledger >= 0 ? ledger + 1 : sources >= 0 ? sources : nav >= 0 ? nav : blocks.length;
     },

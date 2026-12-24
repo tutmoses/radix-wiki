@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import { uid, content, infobox, argOf, weekKey, weekStart, gapDays, fmt, compact, delta, withClient, readPage } from './wiki-utils.ts';
-import { WEEKLY_PAGE } from '../src/lib/week-in-review.ts';
+import { HEADINGS, WEEKLY_PAGE } from '../src/lib/week-in-review.ts';
 
 const TODO = 'TODO';
 
@@ -65,14 +65,14 @@ await withClient(async (client) => {
 
   // --- Hyperscale progress: lists carried forward from the previous issue
   blocks.push(content(
-    `<h2>Hyperscale: what is built and what is left</h2>` +
+    `<h2>${HEADINGS.hyperscale}</h2>` +
     `<p>${TODO}: the week's change, or that there was none, with its source.</p>` +
     `<h3>What is built</h3><ul><li>${TODO}: carry forward from last issue; one line per working part, dated.</li></ul>` +
     `<h3>What is left</h3><ul><li>${TODO}: the RFC's remaining milestones and the latest stated plan, sourced.</li></ul>`));
 
   // --- what the wiki gained, from the rows themselves
   blocks.push(content(
-    `<h2>This week on the wiki</h2>` +
+    `<h2>${HEADINGS.wiki}</h2>` +
     `<p>${TODO}: one paragraph on the article most worth reading, and why this week.</p>` +
     (touched.length
       ? `<p>Pages edited in the seven days to ${week}:</p>`
@@ -81,13 +81,13 @@ await withClient(async (client) => {
     blocks.push({ id: uid(), type: 'list', source: 'chosen', pages: touched.map((p) => p.id), show: 'links' });
   }
 
-  // --- the ledger table, second to last before Sources; wir-figure greps this heading
+  // --- the ledger table, second to last before Sources
   if (snap) {
     const oci = snap.ociswap || {};
     const row = (label, value, change) =>
       `<tr><th>${label}</th><td>${value}</td><td>${change || ''}</td></tr>`;
     blocks.push(content(
-      `<h2>The week on the ledger</h2>` +
+      `<h2>${HEADINGS.ledger}</h2>` +
       `<p>Read live from the Radix Gateway at epoch ${fmt(snap.epoch)}, state version ${fmt(snap.stateVersion)}, on ${week}.</p>` +
       `<table><tbody>` +
       `<tr><th>Reading</th><th>Value</th><th>Week on week</th></tr>` +
@@ -101,7 +101,7 @@ await withClient(async (client) => {
       `<p>${TODO}: spend at least one of these numbers in the prose above.</p>`));
   } else {
     blocks.push(content(
-      `<h2>The week on the ledger</h2>` +
+      `<h2>${HEADINGS.ledger}</h2>` +
       `<p>No reading was captured for this week. Run <code>node scripts/network-snapshot.mjs capture</code>.</p>`));
   }
 
@@ -116,17 +116,17 @@ await withClient(async (client) => {
 
   // --- forward look and the record
   blocks.push(content(
-    `<h2>What to watch</h2><ul>` +
+    `<h2>${HEADINGS.next}</h2><ul>` +
     `<li>${TODO}: a dated thing that should happen, and the check that will settle it.</li>` +
     `<li>${TODO}</li>` +
     `</ul>`));
   blocks.push(content(
-    `<h2>Corrections</h2><p>${TODO}: what this series got wrong and has now fixed, or "Nothing this week."</p>`));
+    `<h2>${HEADINGS.corrections}</h2><p>${TODO}: what this series got wrong and has now fixed, or "Nothing this week."</p>`));
 
   // --- everything the essay could not carry
   blocks.push({
     id: uid(), type: 'linkGrid',
-    intro: 'Everything else this week, in one place.',
+    intro: `${HEADINGS.everything}, in one place.`,
     groups: [
       { id: uid(), heading: 'Protocol and tooling', links: [{ label: `${TODO}`, href: 'https://' }] },
       { id: uid(), heading: 'Ecosystem and dApps', links: [{ label: `${TODO}`, href: 'https://' }] },
@@ -137,7 +137,7 @@ await withClient(async (client) => {
   // --- sources as a first-class citation block
   blocks.push({
     id: uid(), type: 'references',
-    title: 'Sources',
+    title: HEADINGS.sources,
     items: [{ id: uid(), text: `${TODO}: publisher, title, date.`, url: 'https://' }],
   });
 

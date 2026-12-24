@@ -11,10 +11,11 @@
 // a rule that blocks a true story from shipping is worse than the drift it prevents.
 
 import fs from 'node:fs';
+import { coreBlockShape, leafBlocks } from 'wiki-formant/blocks';
 import { safeLinkHref } from 'wiki-formant/validation';
 import { plainText } from 'wiki-formant/text';
 import { argOf, withClient } from './wiki-utils.ts';
-import { RECAP_PREFIX } from '../src/lib/week-in-review.ts';
+import { HEADINGS, RECAP_PREFIX } from '../src/lib/week-in-review.ts';
 
 const TAG = 'blog';
 
@@ -33,19 +34,22 @@ const RULES = {
   minFigures: 1,
 };
 
+/** An <h2> that opens on `heading`: how a rubric is found, unless it names its own `match`. */
+const opens = (heading) => new RegExp(`<h2[^>]*>\\s*${heading}\\b`, 'i');
+
 // Rubrics the series commits to. `required` ones are the spine; the rest are
 // dropped silently on a week that has nothing for them, which is the whole point
 // of having them named.
 const RUBRICS = [
-  { id: 'ledger-table', label: 'The week on the ledger', match: /<h2[^>]*>\s*The week on the ledger/i, required: true },
-  { id: 'ledger', label: 'The ledger', match: /<h2[^>]*>\s*The ledger\b/i, required: false },
-  { id: 'hyperscale', label: 'Hyperscale: what is built and what is left', match: /<h2[^>]*>\s*Hyperscale: what is built/i, required: true, uncapped: true },
-  { id: 'concept', label: 'This week on the wiki', match: /<h2[^>]*>\s*This week on the wiki/i, required: true },
-  { id: 'everything', label: 'Everything else this week', match: /Everything else this week/i, required: true },
-  { id: 'next', label: 'What to watch', match: /<h2[^>]*>\s*What to watch/i, required: true },
-  { id: 'corrections', label: 'Corrections', match: /<h2[^>]*>\s*Corrections/i, required: true },
-  { id: 'sources', label: 'Sources', match: /<h2[^>]*>\s*Sources|"type":"references"/i, required: true },
-];
+  { label: HEADINGS.ledger, required: true },
+  { label: 'The ledger' },
+  { label: HEADINGS.hyperscale, match: opens('Hyperscale: what is built'), required: true, uncapped: true },
+  { label: HEADINGS.wiki, required: true },
+  { label: HEADINGS.everything, match: new RegExp(HEADINGS.everything, 'i'), required: true },
+  { label: HEADINGS.next, required: true },
+  { label: HEADINGS.corrections, required: true },
+  { label: HEADINGS.sources, match: new RegExp(`${opens(HEADINGS.sources).source}|"type":"references"`, 'i'), required: true },
+].map((r) => ({ match: opens(r.label), ...r }));
 
 // ---------------------------------------------------------------- extraction
 
@@ -63,10 +67,9 @@ const words = (s) => (s ? s.split(/\s+/).filter(Boolean).length : 0);
  * `validateBlocks`, which rejects exactly this, so the lint is the only pass
  * that sees them.
  */
-function htmlOf(blocks, badLinks) {
+function htmlOf(leaves, badLinks) {
   const out = [];
-  const atomic = (b) => {
-    if (!b) return;
+  for (const b of leaves) {
     if (typeof b.text === 'string') out.push(b.text);
     if (b.type === 'references') for (const i of b.items || []) out.push(`${i.text}${i.url ? `<a href="${i.url}"></a>` : ''}`);
     if (b.type === 'linkGrid') for (const g of b.groups || []) for (const l of g.links || []) {
@@ -78,18 +81,14 @@ function htmlOf(blocks, badLinks) {
     if (b.type === 'stats') for (const i of b.items || []) out.push(`${i.label} ${i.value}`);
     // A list of picked pages links into the corpus even though it stores ids, not hrefs.
     if (b.type === 'list') for (const id of b.pages || []) out.push(`<a href="/page/${id}"></a>`);
-  };
-  for (const b of blocks || []) {
-    if (b.type === 'infobox') (b.blocks || []).forEach(atomic);
-    else if (b.type === 'columns') (b.columns || []).forEach((c) => (c.blocks || []).forEach(atomic));
-    else atomic(b);
   }
   return out;
 }
 
 function analyse(blocks) {
   const badLinks = [];
-  const parts = htmlOf(blocks, badLinks);
+  const leaves = leafBlocks(blocks, coreBlockShape().containers);
+  const parts = htmlOf(leaves, badLinks);
   const html = parts.join('\n');
   const json = JSON.stringify(blocks);
 
@@ -104,12 +103,7 @@ function analyse(blocks) {
   const h2 = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)].map((m) => plainText(m[1]));
   const h3 = [...html.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/gi)].map((m) => plainText(m[1]));
 
-  const types = new Set();
-  for (const b of blocks || []) {
-    types.add(b.type);
-    if (b.type === 'infobox') (b.blocks || []).forEach((s) => types.add(s.type));
-    if (b.type === 'columns') (b.columns || []).forEach((c) => (c.blocks || []).forEach((s) => types.add(s.type)));
-  }
+  const types = new Set([...blocks, ...leaves].map((b) => b.type));
 
   return {
     html, json, internal, outbound: outboundUniq, telegramCount: telegram.length, outboundTotal: outbound.length,

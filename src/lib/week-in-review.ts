@@ -11,6 +11,17 @@ export const RECAP_PREFIX = 'week-in-review-';
 /** The Network Weekly page, whose `metadata.state.snapshots` holds the weekly network readings. */
 export const WEEKLY_PAGE = { tagPath: 'contents/tech/operations', slug: 'network-weekly' } as const;
 
+/** The headings of a recap's recurring sections: `wir-draft` writes them, `wir-lint` looks for them, and `wir-figure` places its figure after the ledger's. */
+export const HEADINGS = {
+  ledger: 'The week on the ledger',
+  hyperscale: 'Hyperscale: what is built and what is left',
+  wiki: 'This week on the wiki',
+  everything: 'Everything else this week',
+  next: 'What to watch',
+  corrections: 'Corrections',
+  sources: 'Sources',
+} as const;
+
 type PredictionStatus = 'open' | 'hit' | 'miss' | 'void';
 
 type Prediction = {

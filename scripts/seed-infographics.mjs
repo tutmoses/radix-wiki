@@ -8,6 +8,13 @@ import { isLockedPage, withClient, embedFigure, readPage, argOf } from './wiki-u
 import { figureBlock } from '../brand-assets/kit.mjs';
 import { svgOf } from '../brand-assets/generate-infographics.mjs';
 
+/** Where a figure goes: after the block holding `marker`, which must be on the page. */
+const after = (marker) => (blocks) => {
+  const i = blocks.findIndex((b) => b.text?.includes(marker));
+  if (i < 0) throw new Error(`${marker} missing`);
+  return i + 1;
+};
+
 const SPECS = [
   {
     file: '01-radix-engine', marker: 'radix-engine',
@@ -36,31 +43,18 @@ const SPECS = [
     tagPath: 'contents/tech/core-protocols', slug: 'cerberus-consensus-protocol',
     heading: 'Cerberus Cross-Shard Commit',
     caption: 'Core-Cerberus, from section 4 of the academic paper: four steps per shard, with no vote between shards.',
-    place: (blocks) => {
-      const i = blocks.findIndex((b) => b.text?.includes('id="cross-shard-commit"'));
-      if (i < 0) throw new Error('cross-shard-commit section missing');
-      return i + 1;
-    },
+    after: 'id="cross-shard-commit"',
   },
-  ...[
-    { file: '11-token-company-flows', marker: 'token-company-flows', heading: 'Where the Money Went',
-      tagPath: 'ecosystem', slug: 'radix-foundation', after: "<h2>What do the token company's accounts show?</h2>",
-      caption: 'Totals from the audited accounts of Radix Tokens (Jersey), 2021 to 2023: what the company made, which named payees it paid or lost money to, and what was left at the end of 2023.' },
-    { file: '09-manifest-anatomy', marker: 'manifest-anatomy', heading: 'Anatomy of a Manifest',
-      tagPath: 'developers/transactions', slug: '01-manifest-language', after: '<h2>Common Patterns</h2>',
-      caption: 'The Simple Token Transfer above, instruction by instruction: the fee is locked, then the tokens move from vault to worktop to bucket to vault.' },
-    { file: '10-badge-proof-auth', marker: 'badge-proof-auth', heading: 'Badge, Proof, Auth Zone',
-      tagPath: 'contents/tech/core-concepts', slug: 'access-rules-and-auth-zones', after: '<h2>How a check is resolved</h2>',
-      caption: 'A badge never leaves its vault: a proof of it goes onto the auth zone, and the access rule is tested against the zone before the method body runs.' },
-  ].map(({ after, ...s }) => ({
-    // Figure only, after the section it draws.
-    ...s,
-    place: (blocks) => {
-      const i = blocks.findIndex((b) => b.text?.includes(after));
-      if (i < 0) throw new Error(`${after} missing`);
-      return i + 1;
-    },
-  })),
+  // Figure only, each after the section it draws.
+  { file: '11-token-company-flows', marker: 'token-company-flows', heading: 'Where the Money Went',
+    tagPath: 'ecosystem', slug: 'radix-foundation', after: "<h2>What do the token company's accounts show?</h2>",
+    caption: 'Totals from the audited accounts of Radix Tokens (Jersey), 2021 to 2023: what the company made, which named payees it paid or lost money to, and what was left at the end of 2023.' },
+  { file: '09-manifest-anatomy', marker: 'manifest-anatomy', heading: 'Anatomy of a Manifest',
+    tagPath: 'developers/transactions', slug: '01-manifest-language', after: '<h2>Common Patterns</h2>',
+    caption: 'The Simple Token Transfer above, instruction by instruction: the fee is locked, then the tokens move from vault to worktop to bucket to vault.' },
+  { file: '10-badge-proof-auth', marker: 'badge-proof-auth', heading: 'Badge, Proof, Auth Zone',
+    tagPath: 'contents/tech/core-concepts', slug: 'access-rules-and-auth-zones', after: '<h2>How a check is resolved</h2>',
+    caption: 'A badge never leaves its vault: a proof of it goes onto the auth zone, and the access rule is tested against the zone before the method body runs.' },
   ...[
     { file: '05-hyperscale-layers', marker: 'hyperscale-layers', heading: 'Three Layers, One Clock', after: 'id="how-it-works"',
       caption: 'hyperscale-rs runs three consensus mechanisms: the beacon chain assigns committees, each shard orders its own transactions, and execution is voted on separately.' },
@@ -70,15 +64,7 @@ const SPECS = [
       caption: 'A shard splits while it keeps producing blocks, and its children take over once both can seat a full committee.' },
     { file: '08-hyperscale-leg-local', marker: 'hyperscale-leg-local', heading: 'Leg Local Execution', after: 'id="contention"',
       caption: 'Leg local execution confines the atomically committed part of a cross-shard swap to the pool shard.' },
-  ].map(({ after, ...s }) => ({
-    // Figure only, each after the hyperscale-rs section it draws.
-    ...s, tagPath: 'contents/tech/research', slug: 'hyperscale-rs',
-    place: (blocks) => {
-      const i = blocks.findIndex((b) => b.text?.includes(after));
-      if (i < 0) throw new Error(`${after} missing`);
-      return i + 1;
-    },
-  })),
+  ].map((s) => ({ ...s, tagPath: 'contents/tech/research', slug: 'hyperscale-rs' })),
 ];
 
 // The strip/wrap transform is kit.figureBlock, so the border colour cannot drift from the kit's.
@@ -100,7 +86,7 @@ await withClient(async (client) => {
     const res = await embedFigure(client, page, {
       marker: s.marker,
       html: figureHtml(s),
-      place: s.place,
+      place: s.after && after(s.after),
       message: argOf('--message') ?? `Add the "${s.heading}" infographic.`,
       dry: process.argv.includes('--dry-run'),
     });
