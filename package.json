@@ -26,7 +26,6 @@
     "@radixdlt/radix-dapp-toolkit": "^2.3.0",
     "@radixdlt/rola": "^2.1.0",
     "@simplewebauthn/browser": "^14.0.0",
-    "@simplewebauthn/server": "^14.1.0",
     "@tiptap/extension-list": "^3.35.1",
     "@vercel/blob": "^2.8.0",
     "jose": "^6.2.12",
@@ -41,7 +40,7 @@
     "rehype-stringify": "^10.0.1",
     "sharp": "^0.35.3",
     "unified": "^11.0.5",
-    "wiki-formant": "^0.165.2",
+    "wiki-formant": "^0.166.0",
     "zustand": "^5.0.7"
   },
   "devDependencies": {
