@@ -527,6 +527,52 @@ function tokenCompanyFlows() {
   return { W, H, title: 'Where the Money Went', tag: 'RADIX TOKENS (JERSEY)', note: 'Audited accounts of Radix Tokens (Jersey) Ltd, 2021 to 2023 · JFSC registry', body: b };
 }
 
+// Post-quantum quorum certificates, for the hyperscale-rs page's "What happens next?" section.
+// Sizes from the lead developer in t.me/hyperscale_rs (14217, 14239, 24–25 Nov 2026): a BLS
+// signature is 96 bytes and 86 of them aggregate into one; a Falcon signature is 666 bytes and
+// does not aggregate. 86 × 666 = 57,276 bytes. The BLS square and the Falcon blocks share a scale.
+function pqQuorum() {
+  const W = 760, L = 48, R = W - L, w = R - L;
+  let b = paras(L, 150, 'A shard header needs the votes of 86 of its committee\'s 128 seats. BLS signatures merge into one and post-quantum signatures don\'t, so hyperscale-rs is redesigning its consensus to send shard headers to one beacon committee.', 93, { size: 14, lh: 21, fill: C.text2 });
+  const top = 210, ch = 196, cw = (w - 14) / 2, unit = 9, step = unit + 3;
+  // BLS today.
+  b += card(L, top, cw, ch);
+  b += t(L + 18, top + 30, 'BLS, today', { size: 16, w: 700, fill: C.xrd });
+  b += t(L + 18, top + 52, '86 votes merge into one signature', { size: 14, fill: C.text2 });
+  const side = Math.sqrt(96 / 666) * unit;
+  b += `<rect x="${L + 18}" y="${top + 84}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" fill="${C.xrd}"/>`;
+  b += t(L + 30, top + 88, 'to the same scale as the Falcon blocks', { size: 11, fill: C.muted });
+  b += t(L + 18, top + 156, '96 bytes', { size: 26, w: 700, fill: C.text, font: MONO });
+  b += t(L + 18, top + 178, 'one quorum certificate', { size: 14, fill: C.muted });
+  // Falcon.
+  const fx = L + cw + 14;
+  b += card(fx, top, cw, ch, true);
+  b += t(fx + 18, top + 30, 'Falcon, post-quantum', { size: 16, w: 700, fill: C.getaway });
+  b += t(fx + 18, top + 52, '86 signatures of 666 bytes each', { size: 14, fill: C.text2 });
+  for (let i = 0; i < 86; i++) {
+    b += `<rect x="${fx + 18 + (i % 21) * step}" y="${top + 68 + Math.floor(i / 21) * step}" width="${unit}" height="${unit}" rx="1.5" fill="${C.getaway}"/>`;
+  }
+  b += t(fx + 18, top + 156, 'about 57 KB', { size: 26, w: 700, fill: C.text, font: MONO });
+  b += t(fx + 18, top + 178, 'the same certificate, about 600 times larger', { size: 14, fill: C.muted });
+  // The new topology.
+  const ty = top + ch + 14, th = 176;
+  b += card(L, ty, w, th);
+  b += `<rect x="${L}" y="${ty}" width="3" height="${th}" fill="${C.jupiter}"/>`;
+  b += t(L + 20, ty + 30, 'The new design', { size: 16, w: 700, fill: C.jupiter });
+  b += t(L + 20, ty + 52, 'Shards send their headers to one committee, not to every node.', { size: 14, fill: C.text2 });
+  const sw = 90, sh = 28, sy = ty + 68, bx = L + 20, bw = w - 40, by = ty + 124, sg = (bw - 4 * sw) / 3;
+  ['Shard 1', 'Shard 2', 'Shard 3', 'Shard N'].forEach((s, i) => {
+    const sx = bx + i * (sw + sg), cx = sx + sw / 2;
+    b += `<rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="5" fill="${C.surf2}" stroke="${C.hair}" stroke-width="0.75"/>`;
+    b += t(cx, sy + 19, s, { size: 13, w: 700, fill: C.text2, anchor: 'middle' });
+    b += down(cx, sy + sh + 2, by - 2, C.jupiter);
+  });
+  b += `<rect x="${bx}" y="${by}" width="${bw}" height="36" rx="6" fill="${C.oTint}" stroke="${C.jupiter}" stroke-width="1"/>`;
+  b += t(W / 2, by + 23, 'Beacon committee of 100 nodes, each taking about 50 KB more per shard per height', { size: 14, w: 700, fill: C.text, anchor: 'middle' });
+  const H = ty + th + 72;
+  return { W, H, title: 'Post-Quantum Quorums', tag: 'HYPERSCALE-RS', note: 'Lead developer of hyperscale-rs, t.me/hyperscale_rs, 24–25 Nov 2026', body: b };
+}
+
 // ============================ render ========================================
 // scripts/seed-infographics.mjs embeds these through `svgOf`, so the page carries what this file draws.
 export const GRAPHICS = [
@@ -540,6 +586,7 @@ export const GRAPHICS = [
   { file: '09-manifest-anatomy', build: manifestAnatomy },
   { file: '10-badge-proof-auth', build: badgeProofAuth },
   { file: '11-token-company-flows', build: tokenCompanyFlows },
+  { file: '12-pq-quorum', build: pqQuorum },
 ];
 
 /** The finished SVG of one graphic, with the dimensions `renderPngs` takes. */

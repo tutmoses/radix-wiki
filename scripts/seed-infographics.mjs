@@ -64,6 +64,8 @@ const SPECS = [
       caption: 'A shard splits while it keeps producing blocks, and its children take over once both can seat a full committee.' },
     { file: '08-hyperscale-leg-local', marker: 'hyperscale-leg-local', heading: 'Leg Local Execution', after: 'id="contention"',
       caption: 'Leg local execution confines the atomically committed part of a cross-shard swap to the pool shard.' },
+    { file: '12-pq-quorum', marker: 'hyperscale-pq-quorum', heading: 'Post-Quantum Quorums', after: '<h2>What happens next?</h2>',
+      caption: 'One shard\'s quorum certificate with BLS signatures and with Falcon signatures, drawn to the same scale, and the beacon committee the redesign sends shard headers to.' },
   ].map((s) => ({ ...s, tagPath: 'contents/tech/research', slug: 'hyperscale-rs' })),
 ];
 
