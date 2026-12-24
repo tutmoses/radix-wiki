@@ -56,6 +56,9 @@
     "typescript": "^7.1.2"
   },
   "overrides": {
+    "@radixdlt/radix-dapp-toolkit": {
+      "valibot": "^1.6.0"
+    },
     "effect": "^3.22.6",
     "mysql2": "^3.27.0",
     "uuid": "^11.1.1"
