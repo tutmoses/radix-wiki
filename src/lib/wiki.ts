@@ -299,12 +299,11 @@ export const getPageHistory = cached('getPageHistory', loadPageHistory, (tagPath
 
 /**
  * Deletes a page, keeping it and its revisions in `deleted_pages` so its
- * history can still restore it. Its notifications go; its comments stay,
- * keyed to the page id a restore brings back.
+ * history can still restore it. Its comments stay, keyed to the page id a
+ * restore brings back.
  */
 export async function deletePage(page: { id: string }, deletedBy: string | null) {
   await prisma.$transaction([
-    prisma.notification.deleteMany({ where: { pageId: page.id } }),
     prisma.$executeRaw`
       INSERT INTO deleted_pages (id, tag_path, slug, page, revisions, deleted_by)
       SELECT p.id, p."tagPath", p.slug, to_jsonb(p) - 'search_tsv',

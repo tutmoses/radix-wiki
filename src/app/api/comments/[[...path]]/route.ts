@@ -8,7 +8,7 @@
 //   PUT    /<id>/like        like it; DELETE takes the like back
 // Writing takes what editing the card takes, which on the board is an account and no $XRD.
 
-import { NextRequest, after } from 'next/server';
+import { NextRequest } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { prisma } from '@/lib/prisma/client';
 import { errors, handleRoute, json } from 'wiki-formant/http';
@@ -16,7 +16,7 @@ import { requireAuth, type RouteContext } from '@/lib/api';
 import { AUTHOR_SELECT, pageTag } from '@/lib/wiki';
 import { isWithin } from '@/lib/tags';
 import { sanitizeHtml } from '@/lib/sanitize';
-import type { NotificationType, WikiComment } from '@/types';
+import type { WikiComment } from '@/types';
 
 type PathParams = { path?: string[] };
 
@@ -34,7 +34,7 @@ const toComment = ({ likes, createdAt, updatedAt, ...c }: Row): WikiComment =>
 /** The card a comment goes under: only an Ideas card takes them. */
 async function cardOf(pageId: unknown) {
   if (typeof pageId !== 'string') return null;
-  const page = await prisma.wikiPage.findUnique({ where: { id: pageId }, select: { id: true, tagPath: true, authorId: true } });
+  const page = await prisma.wikiPage.findUnique({ where: { id: pageId }, select: { id: true, tagPath: true } });
   return page && isWithin(page.tagPath, 'ideas') ? page : null;
 }
 
@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
     if ('error' in content) return content.error;
 
     const parent = typeof body.parentId === 'string'
-      ? await prisma.comment.findUnique({ where: { id: body.parentId }, select: { pageId: true, authorId: true } })
+      ? await prisma.comment.findUnique({ where: { id: body.parentId }, select: { pageId: true } })
       : null;
     if (body.parentId && parent?.pageId !== page.id) return errors.badRequest('The comment it answers is not on this card');
 
@@ -81,18 +81,6 @@ export async function POST(request: NextRequest) {
       include: INCLUDE,
     });
     expireBoard(page.tagPath);
-
-    // Written after the response, never failing the comment: the card's author
-    // hears of a comment, and a comment's author of an answer to it.
-    const me = auth.session.userId;
-    const told = new Set([me]);
-    const notify = (userId: string | null | undefined, type: NotificationType) => {
-      if (!userId || told.has(userId)) return;
-      told.add(userId);
-      after(() => prisma.notification.create({ data: { userId, actorId: me, type, pageId: page.id } }).catch(() => {}));
-    };
-    notify(parent?.authorId, 'comment_reply');
-    notify(page.authorId, 'comment_on_page');
 
     return json(toComment(row), 201);
   }, 'Failed to post comment');

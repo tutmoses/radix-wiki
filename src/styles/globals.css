@@ -891,20 +891,6 @@
   .comment-liked, .comment-liked:hover:not(:disabled) { color: var(--color-error); }
   .comment-signin { border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 1rem; text-align: center; color: var(--color-text-muted); }
   .comment-composer { border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 0.75rem; }
-
-  /* ===== NOTIFICATIONS ===== */
-  .notification-menu { width: 20rem; }
-  .notification-header { display: flex; justify-content: flex-end; border-bottom: 1px solid; border-color: var(--color-border-muted); padding: 0.5rem 0.75rem; }
-  .notification-mark-read { font-size: var(--text-xs); line-height: var(--text-xs--line-height); color: var(--color-accent); &:hover { text-decoration-line: underline; } }
-  /* A `.menu__item` whose avatar sits by its first line. */
-  .notification-item { align-items: flex-start; }
-  .notification-unread { background-color: var(--color-accent-muted); }
-  .notification-dot { margin-top: 0.375rem; width: 0.5rem; height: 0.5rem; flex-shrink: 0; border-radius: 9999px; background-color: var(--color-accent); }
-  .notification-badge {
-    position: absolute; top: -0.25rem; right: -0.25rem; height: 18px; min-width: 18px; border-radius: 9999px; background-color: var(--color-accent); font-size: 11px; font-weight: var(--font-weight-bold); color: var(--color-text-inverted);
-    display: flex; align-items: center; justify-content: center; padding-inline: 0.25rem;
-  }
-  .notification-badge-failed { border: 1px solid var(--color-error); background-color: var(--color-surface-2); color: var(--color-error); }
 }
 
 radix-connect-button {

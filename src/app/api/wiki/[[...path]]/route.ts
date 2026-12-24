@@ -1,6 +1,6 @@
 // src/app/api/wiki/[[...path]]/route.ts
 
-import { NextRequest, after } from 'next/server';
+import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma/client';
 import { pageUrl, pagePath } from '@/lib/utils';
 import { slugifyHeading } from 'wiki-formant/headings';
@@ -17,7 +17,7 @@ import { blockIssues, validateBlocks } from '@/lib/block-utils';
 import { describeBlockIssues } from 'wiki-formant/validation';
 import { blocksToMarkdown } from '@/lib/markdown';
 import { markdownDocument } from 'wiki-formant/markdown';
-import type { AuthSession, WikiPageInput, PageMetadata, NotificationType } from '@/types';
+import type { AuthSession, WikiPageInput, PageMetadata } from '@/types';
 import { trackSearch } from '@/lib/track';
 import { VARY_ACCEPT, markdownResponse, teachingNotFound, wantsMarkdown, json, errors, handleRoute } from 'wiki-formant/http';
 
@@ -340,10 +340,6 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
     });
     const page = await withAuthor(result.page);
 
-    if (existing.authorId && !isAuthor) {
-      const userId = existing.authorId;
-      after(() => prisma.notification.create({ data: { userId, actorId: auth.session.userId, type: 'page_edited' satisfies NotificationType, pageId: existing.id } }).catch(() => {}));
-    }
     // A rename expires the old URL and the new one, which may hold a cached 404.
     revalidatePage(existing.tagPath, existing.slug, page.slug);
     const isFirstContribution = await isFirstRevision(auth.session);

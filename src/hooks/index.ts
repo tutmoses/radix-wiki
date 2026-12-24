@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { toast } from 'wiki-formant/react';
 import { readSignIn, sendJson } from '@/lib/utils';
-import type { AuthSession, RadixWalletData, WikiNotification } from '@/types';
+import type { AuthSession, RadixWalletData } from '@/types';
 
 // ========== FETCH HOOK ==========
 
@@ -83,18 +83,6 @@ type Auth =
   | { kind: 'connecting'; timeout: ReturnType<typeof setTimeout> }
   | { kind: 'idle' };
 
-/** The bell's notifications: the first read in flight, a first read that failed, or the list. */
-type Notifications =
-  | { status: 'loading' }
-  | { status: 'failed' }
-  | { status: 'loaded'; items: WikiNotification[]; unread: number };
-
-/**
- * Numbers each notifications read. A mark-read and a logout bump it too, so a
- * poll that set out before them cannot land after and put the old state back.
- */
-let notificationsAttempt = 0;
-
 /** A sign-out the server confirmed, or one it did not, which leaves the session as it was. */
 type Logout = { kind: 'signed-out' } | { kind: 'failed'; message: string };
 
@@ -121,13 +109,10 @@ interface AppStore {
   passkey: (ceremony: 'register' | 'login', name?: string) => Promise<boolean>;
   /** Signs out only once the server has ended the session; a failure keeps it, and says so. */
   logout: (everywhere?: boolean) => Promise<Logout>;
-  notifications: Notifications;
-  fetchNotifications: () => Promise<void>;
   /** Image uploads in flight in the editor; a save and a leave wait for them, or the image is lost. */
   uploads: number;
   /** Counts `upload` in `uploads` until it settles, either way. */
   trackUpload: <T>(upload: Promise<T>) => Promise<T>;
-  markNotificationsRead: (ids?: string[]) => Promise<void>;
 }
 
 // The wallet's answer ends the attempt, so a rejection or a failed challenge
@@ -208,39 +193,13 @@ export const useStore = create<AppStore>()((set, get) => ({
     }
     const { wallet } = get();
     if (wallet.kind === 'ready') wallet.disconnect();
-    notificationsAttempt++;
-    set({ session: null, walletData: null, notifications: { status: 'loading' } });
+    set({ session: null, walletData: null });
     return { kind: 'signed-out' };
   },
   uploads: 0,
   trackUpload: (upload) => {
     set(s => ({ uploads: s.uploads + 1 }));
     return upload.finally(() => set(s => ({ uploads: s.uploads - 1 })));
-  },
-  notifications: { status: 'loading' },
-  fetchNotifications: async () => {
-    const attempt = ++notificationsAttempt;
-    try {
-      const res = await fetch('/api/notifications');
-      if (!res.ok) throw new Error(res.statusText);
-      const data = await res.json();
-      if (attempt === notificationsAttempt) set({ notifications: { status: 'loaded', items: data.items, unread: data.unreadCount } });
-    } catch {
-      // A failed poll keeps the list on screen; only a first read that fails says so.
-      if (attempt === notificationsAttempt) set(s => (s.notifications.status === 'loaded' ? {} : { notifications: { status: 'failed' } }));
-    }
-  },
-  markNotificationsRead: async (ids) => {
-    const ok = await sendJson('/api/notifications', 'PATCH', { ids }).then(r => r.ok, () => false);
-    if (!ok) { toast.error('Your notifications could not be marked read. Try again.'); return; }
-    notificationsAttempt++;
-    set(({ notifications: n }) => {
-      if (n.status !== 'loaded') return {};
-      const marked = (id: string) => !ids || ids.includes(id);
-      // Only the ones still unread lower the count: clicking a read notification marks nothing.
-      const unread = ids ? Math.max(0, n.unread - n.items.filter(i => marked(i.id) && !i.read).length) : 0;
-      return { notifications: { status: 'loaded', items: n.items.map(i => (marked(i.id) ? { ...i, read: true } : i)), unread } };
-    });
   },
 }));
 

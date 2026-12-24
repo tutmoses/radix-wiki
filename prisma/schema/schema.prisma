@@ -21,8 +21,6 @@ model User {
   passkeys            UserPasskey[]
   comments            Comment[]
   commentLikes        CommentLike[]
-  notifications       Notification[] @relation("notifications")
-  actedNotifications  Notification[] @relation("actedNotifications")
 
   @@map("users")
 }
@@ -96,24 +94,6 @@ model Challenge {
 
   @@index([expiresAt])
   @@map("challenges")
-}
-
-model Notification {
-  id        String   @id @default(cuid())
-  userId    String   @map("user_id")
-  type      String   // 'page_edited'
-  actorId   String   @map("actor_id")
-  /// A "WikiPage" id, without a relation: the shipped WikiPage model cannot carry
-  /// the back-relation.
-  pageId    String?  @map("page_id")
-  read      Boolean  @default(false)
-  createdAt DateTime @default(now()) @map("created_at")
-
-  user  User @relation("notifications", fields: [userId], references: [id], onDelete: Cascade)
-  actor User @relation("actedNotifications", fields: [actorId], references: [id], onDelete: Cascade)
-
-  @@index([userId, read, createdAt])
-  @@map("notifications")
 }
 
 /// One UTC day of user transactions, summed from the Gateway's transaction stream by

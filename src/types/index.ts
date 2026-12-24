@@ -1,6 +1,6 @@
 // src/types/index.ts
 
-import type { User, WikiPage as WikiPageRow, Notification } from '@prisma/client';
+import type { User, WikiPage as WikiPageRow } from '@prisma/client';
 import type { Block } from '@/types/blocks';
 
 // Auth types. The session and the wallet proof are shaped by the stack that
@@ -72,15 +72,4 @@ export type WikiComment = {
   likes: string[];
   createdAt: string;
   updatedAt: string;
-};
-
-
-/** What a notification reports. The column is a plain string, so a row can still carry another value. */
-export type NotificationType = 'page_edited' | 'comment_on_page' | 'comment_reply';
-
-export type WikiNotification = Omit<Notification, 'type'> & {
-  type: NotificationType;
-  actor: WikiAuthor;
-  /** The page it is about. Null once that page is gone. */
-  page: Pick<WikiPageRow, 'id' | 'title' | 'tagPath' | 'slug'> | null;
 };
