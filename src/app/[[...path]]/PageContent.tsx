@@ -323,7 +323,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
           path={[...page.tagPath.split('/'), page.slug].filter(Boolean)} leafTitle={page.title}
           actions={<EditLink href={`${viewPath}/edit`} />}
         />
-        <h1 id={slugifyHeading(page.title)} className="m-0!">{page.title}</h1>
+        <h1 id={slugifyHeading(page.title)}>{page.title}</h1>
       </Banner>
       <NewsTicker items={news} />
       {showInfobox ? (

@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <RadixProvider>
         {/* The rail is the site nav, on every route, so the root layout mounts it. */}
         <SiteShell header={<Header />} site={site} link={Link}>
-          <RailFrame rail={<Sidebar />} preview={{ scope: '.prose-content' }}>
+          <RailFrame rail={<Sidebar />} preview={{ scope: '.article-body' }}>
             {children}
           </RailFrame>
         </SiteShell>

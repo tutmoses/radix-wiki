@@ -21,12 +21,9 @@
   /* Every colour a hover or a state changes, eased together. */
   --ease-ui: var(--default-transition-duration) var(--default-transition-timing-function);
   --transition-colors: color var(--ease-ui), background-color var(--ease-ui), border-color var(--ease-ui), outline-color var(--ease-ui), text-decoration-color var(--ease-ui), fill var(--ease-ui), stroke var(--ease-ui);
-  /* The rail's rows (base.css's `wiki-rail__*`) on one vertical rhythm:
-     --rail-row, --rail-gap, --rail-section. */
+  /* The rail's rows (base.css's `wiki-rail__*`). */
   --rail-pad-block: 1rem 6rem;
   --rail-section: 1.25rem;
-  --rail-gap: 0.0625rem;
-  --rail-row: 0.125rem;
   --rail-inline: 0.75rem;
   --rail-weight: 500;
   --rail-radius: var(--radius-md);
@@ -34,7 +31,7 @@
      a trail's children indented under a rule, so it reads without an expander;
      "On this page" under a rule a section below the site links, its entries
      indented and resting on no rule until lit. */
-  --rail-label-pad: var(--rail-row) var(--rail-inline);
+  --rail-label-pad: 0.125rem var(--rail-inline);
   --rail-label-size: var(--text-small);
   --rail-label-weight: 700;
   --rail-label-tracking: 0.025em;
@@ -57,11 +54,8 @@
   --header-gap: 0.5rem;
   --header-z: 50;
   --rail-bg: var(--color-surface-0);
-  /* The rail's column's block padding (base.css, "the dock"), roomier from `sm`. */
-  --frame-pad-block: 1.5rem;
   /* The footer, ruled off from the page above it. */
   --footer-border: 1px solid var(--color-border-muted);
-  --footer-gap: 2rem;
   /* The crumb trail in small muted type (base.css, "Breadcrumbs"). */
   --crumb-size: var(--text-small);
   --crumb-sep-ink: var(--color-text-muted);
@@ -87,7 +81,6 @@
   --search-all-weight: var(--font-weight-medium);
   --search-all-hover: var(--color-accent-hover);
 }
-@media (min-width: 640px) { :root { --frame-pad-block: 2rem; } }
 
 @theme {
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
@@ -136,12 +129,13 @@
   html { font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; scroll-padding-top: calc(var(--rail-top) + 1rem); }
   body { background-color: var(--color-surface-0); font-size: var(--text-base); line-height: var(--text-base--line-height); color: var(--color-text); }
 
-  /* One flow rhythm for every block-level element. Individual rules below carry
-     only their top margin and type; nothing restates the bottom gap. */
+  /* One flow rhythm for every block-level element outside an article, whose own
+     is base.css's (`.article-body`). Individual rules below carry only their top
+     margin and type; nothing restates the bottom gap. */
   :is(h1, h2, h3, h4, p, ul, ol, blockquote, pre, table, figure, hr, .table-scroll) { margin-bottom: 1rem; &:last-child { margin-bottom: 0; } }
 
   h1, h2, h3, h4 { &:first-child { margin-top: 0; } }
-  h1 { margin-top: 2rem; font-size: var(--text-h1); font-weight: var(--font-weight-bold); }
+  h1 { font-size: var(--text-h1); font-weight: var(--font-weight-bold); }
   h2 { margin-top: 2rem; border-bottom: 2px solid; border-color: var(--color-border); font-size: var(--text-h2); font-weight: var(--font-weight-semibold); }
   h3 { margin-top: 1.5rem; font-size: var(--text-h3); font-weight: var(--font-weight-semibold); }
   h4 { margin-top: 1rem; font-size: var(--text-h4); font-weight: var(--font-weight-light); }
@@ -177,7 +171,7 @@
      Infobox tables opt back out of that below — they are key-value pairs, and
      a sideways scroll to read a value is not reading. */
   @media (max-width: 639px) {
-    .prose-content table { white-space: nowrap; }
+    .article-body table { white-space: nowrap; }
   }
 
   ::selection { background-color: var(--color-accent-muted); color: var(--color-text); }
@@ -198,12 +192,6 @@
 
   .tiptap-editor .tiptap {
     outline-style: none;
-    p { margin-bottom: 0.75rem; }
-    h2 { margin-top: 1.5rem; margin-bottom: 0.75rem; border-bottom-width: 0; border-bottom-style: solid; }
-    h3 { margin-top: 1rem; margin-bottom: 0.5rem; }
-    ul, ol { margin-bottom: 0.75rem; padding-left: 1.5rem; }
-    blockquote { margin-block: 0.75rem; padding-block: 0; }
-    a { text-decoration-line: underline; text-underline-offset: 2px; }
     pre { background-color: var(--color-code-bg); }
     p.is-editor-empty:first-child::before { content: attr(data-placeholder); pointer-events: none; float: left; height: 0; color: var(--color-text-muted); opacity: 0.6; }
     .selectedCell { background-color: var(--color-accent-muted); }
@@ -213,7 +201,7 @@
 
   /* The infobox's facts table carries stored links too, and reads them as prose does. */
   /* licensed: a stored link's look in prose and in the facts table alike; base.css has no link tokens. */
-  :is(.prose-content, .infobox-facts) {
+  :is(.article-body, .infobox-facts) {
     a[href^="/"] { font-weight: var(--font-weight-medium); color: var(--color-accent); text-decoration-line: underline; text-decoration-color: color-mix(in oklab, var(--color-accent) 40%, transparent); text-underline-offset: 2px; &:hover { color: var(--color-accent-hover); text-decoration-color: color-mix(in oklab, var(--color-accent-hover) 60%, transparent); } }
     a[href^="http"] { color: var(--color-text); text-decoration-line: underline; text-decoration-color: color-mix(in oklab, var(--color-text) 30%, transparent); text-underline-offset: 2px; &:hover { color: var(--color-accent-hover); text-decoration-color: color-mix(in oklab, var(--color-accent-hover) 50%, transparent); } &::after { content: '\2009\2197'; font-size: 0.75em; } }
     /* The learning path's rows are links, and the prose anchor rule above would
@@ -223,7 +211,7 @@
   }
 
 
-  :is(.tiptap-editor .tiptap, .prose-content) {
+  .article-body {
     img { margin-block: 1rem; height: auto; max-width: 100%; border-radius: var(--radius-lg); &.ProseMirror-selectednode { outline: 2px solid var(--color-accent); outline-offset: 2px; } }
     div[data-youtube-video] { margin-block: 1rem; iframe { border-radius: var(--radius-lg); } &.ProseMirror-selectednode iframe { outline: 2px solid var(--color-accent); outline-offset: 2px; } }
     .iframe-embed { position: relative; margin-block: 1rem; width: 100%; iframe { width: 100%; border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); } }
@@ -233,11 +221,11 @@
 
   /* Tick-box lists. The editor draws a real checkbox; a page draws the box from
      `data-checked`, since the sanitiser drops the input. */
-  :is(.tiptap-editor .tiptap, .prose-content) {
+  .article-body {
     ul[data-type="taskList"] { list-style-type: none; padding-left: 0; }
     ul[data-type="taskList"] > li { display: flex; align-items: baseline; gap: 0.5rem; > div { min-width: 0; flex: 1; } > div > p { margin: 0; } }
   }
-  .prose-content li[data-type="taskItem"] {
+  .article-body li[data-type="taskItem"] {
     > :is(label, span:empty) { display: none; }
     &::before { content: ''; width: 0.875rem; height: 0.875rem; flex-shrink: 0; translate: 0 0.125rem; border-radius: var(--radius-sm); border: 1px solid var(--color-border); }
     &[data-checked="true"] { color: var(--color-text-muted); &::before { content: '\2713'; display: grid; place-items: center; border-color: var(--color-success); background-color: var(--color-success); font-size: 0.65rem; line-height: 1; font-weight: var(--font-weight-bold); color: var(--color-text-inverted); } }
@@ -454,7 +442,7 @@
      its look, and the words over it. */
   .banner-container { width: 100%; border-radius: var(--radius-lg); background-color: var(--color-surface-1); }
   .banner-image { height: 100%; width: 100%; object-fit: cover; object-position: center; }
-  .banner-container .page-banner__body { padding: 0.75rem; color: var(--color-text); @media (width >= 40rem) { padding: 1rem; } @media (width >= 64rem) { padding: 1.5rem; } h1 { font-size: var(--text-base); line-height: var(--leading-tight); @media (width >= 40rem) { font-size: var(--text-h3); } @media (width >= 64rem) { font-size: var(--text-h1); } text-shadow: 0 2px 8px rgba(0,0,0,0.5); } nav { font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-medium); @media (width >= 40rem) { font-size: var(--text-small); } text-shadow: 0 1px 4px rgba(0,0,0,0.6); a, span { color: color-mix(in oklab, var(--color-white) 90%, transparent); &:hover { color: var(--color-white); } } } }
+  .banner-container .page-banner__body { color: var(--color-text); h1 { font-size: var(--text-base); line-height: var(--leading-tight); @media (width >= 40rem) { font-size: var(--text-h3); } @media (width >= 64rem) { font-size: var(--text-h1); } text-shadow: 0 2px 8px rgba(0,0,0,0.5); } nav { font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-medium); @media (width >= 40rem) { font-size: var(--text-small); } text-shadow: 0 1px 4px rgba(0,0,0,0.6); a, span { color: color-mix(in oklab, var(--color-white) 90%, transparent); &:hover { color: var(--color-white); } } } }
   .banner-overlay-left { display: flex; min-width: 0; flex-direction: column; gap: 0.25rem; @media (width >= 40rem) { gap: 0.5rem; } }
   .banner-empty { position: relative; aspect-ratio: 4/1; max-height: 12rem; width: 100%; overflow: hidden; border-radius: var(--radius-lg); border-width: 2px; border-style: dashed; border-color: var(--color-border-muted); background-color: color-mix(in oklab, var(--color-surface-1) 50%, transparent); }
   .banner-upload-btn { display: flex; height: 100%; width: 100%; align-items: center; justify-content: center; color: var(--color-text-muted); transition: var(--transition-colors); &:hover { background-color: color-mix(in oklab, var(--color-surface-2) 50%, transparent); color: var(--color-text); } }
@@ -534,7 +522,6 @@
      The layout, the bars' shape and the muted names are wiki-formant/base.css; the figures' type is the `--figure-*` tokens in `:root`. */
 
   /* ===== SEE ALSO ===== */
-  .see-also { margin-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem; border-top: 1px solid; border-color: var(--color-border-muted); padding-top: 1.5rem; }
   .see-also-heading { font-size: var(--text-h4); }
   .see-also-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 

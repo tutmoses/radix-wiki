@@ -54,7 +54,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Write content..
     onChange,
     placeholder,
     nodes,
-    proseClass: '',
+    proseClass: 'article-body',
     uploadImage,
   });
   // The link field opens on the link the cursor is in, and emptying it unlinks.

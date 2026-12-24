@@ -278,7 +278,7 @@ const ContentBlockView = memo(function ContentBlockView({ html }: { html: string
   // block runs the passes on itself too; every pass skips what it has done.
   useArticlePasses(ref, [html]);
 
-  return processedHtml.trim() ? <div ref={ref} className="prose-content" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: processedHtml }} /> : null;
+  return processedHtml.trim() ? <div ref={ref} className="article-body" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: processedHtml }} /> : null;
 });
 
 function TipJarBlockView({ block }: { block: TipJarBlock }) {
