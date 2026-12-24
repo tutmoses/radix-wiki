@@ -3,9 +3,6 @@
 import { describe } from 'wiki-formant/metadata';
 import type { Block } from '@/types/blocks';
 
-/** The article the news lives in, served at /news (`ROOT_ARTICLES`). */
-export const NEWS_PAGE = { tagPath: 'blog', slug: 'latest-news' } as const;
-
 export interface NewsItem {
   /** The bold opening: a dated item's day, a pinned one's topic. Empty on the closing line. */
   lead: string;

@@ -3,7 +3,7 @@
 // check. Everything derived from the set (the shape, a new block, a copy, the
 // validator and its issues) is `defineBlocks`.
 
-import type { Block, BlockType } from '@/types/blocks';
+import { RSS_LIMIT, type Block, type BlockType } from '@/types/blocks';
 import { defineBlocks, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
 import { Activity, List, Columns, TrendingUp, Pencil, Info, Rss, Code2, BarChart3, CalendarDays, MapPin, MessageSquareQuote, LayoutGrid, QrCode, ListOrdered, AlertTriangle, type LucideIcon } from 'lucide-react';
 import { coreBlockDefaults, leafBlocks as leaves, LIST_SOURCES } from 'wiki-formant/blocks';
@@ -20,7 +20,7 @@ export const BLOCK_META: Record<BlockType, BlockSpec> = {
   list: { label: 'Page List', icon: List, hint: 'The pages in a category, the newest, or pages you pick', insertable: true, create: CORE.list },
   assetPrice: { label: 'Asset Price', icon: TrendingUp, hint: "A Radix token's live price and chart", insertable: true, create: () => ({ type: 'assetPrice', resourceAddress: 'resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd', showChange: true }) },
   networkChart: { label: 'Network Chart', icon: Activity, hint: 'Daily Radix network activity, live', insertable: true, create: () => ({ type: 'networkChart', metric: 'transactions', range: '1y' }) },
-  rssFeed: { label: 'RSS Feed', icon: Rss, hint: 'Items from an RSS or JSON feed', insertable: true, create: () => ({ type: 'rssFeed', url: 'https://tutmoses.github.io/rss-feed/feeds.json', limit: 15 }) },
+  rssFeed: { label: 'RSS Feed', icon: Rss, hint: 'Items from an RSS or JSON feed', insertable: true, create: () => ({ type: 'rssFeed', url: 'https://tutmoses.github.io/rss-feed/feeds.json', limit: RSS_LIMIT }) },
   codeTabs: { label: 'Code Tabs', icon: Code2, hint: 'Code samples, a tab per language', insertable: true, create: CORE.codeTabs },
   linkGrid: { label: 'Link Grid', icon: LayoutGrid, hint: 'Links in groups under headings', insertable: true, create: CORE.linkGrid },
   tipJar: { label: 'Tip Jar', icon: QrCode, hint: 'A QR code for tips to a Radix account', insertable: true, create: () => ({ type: 'tipJar', address: '', label: 'Tip the author ☕️', message: 'Support independent writing on Radix — scan to send $XRD.' }) },

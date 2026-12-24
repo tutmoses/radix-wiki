@@ -2,10 +2,8 @@
 //
 // `parsePath` names each of these with a type; this table is what that type
 // means everywhere else — the route's metadata, its sitemap row, and the Live
-// Data list in llms.txt.
-
-import { SITE_NAME } from '@/lib/site';
-import { NEWS_PAGE } from '@/lib/news';
+// Data list in llms.txt. It imports nothing, so `scripts/check-links.ts` reads
+// the same table.
 
 interface StaticPage {
   /** Path under the site root — the homepage's is ''. Spelled out because the type doesn't: charts-validators lives at /charts/validators. */
@@ -19,8 +17,6 @@ interface StaticPage {
   priority?: number;
   /** Bypasses the "%s | RADIX Wiki" title template. */
   absoluteTitle?: boolean;
-  /** Card headline, when it should differ from a keyword-length document title. */
-  imageTitle?: string;
 }
 
 /** Declaration order is the sitemap's order. */
@@ -29,7 +25,7 @@ export const STATIC_PAGES: Record<string, StaticPage> = {
   // description and the page's own "What is Radix?" section. Retitled to lead with
   // that question on 12 October 2026, the homepage fell from about 2 to 11-21 for
   // "radix wiki" in Search Console within a day and gained nothing for "what is radix".
-  homepage: { path: '', title: 'Radix Wiki: $XRD, Scrypto & the Radix DLT Crypto Ecosystem', description: 'Radix is a layer-1 protocol built for DeFi, founded by Dan Hughes and running on Cerberus consensus. The community wiki for $XRD, Scrypto and the Radix Engine.', absoluteTitle: true, imageTitle: SITE_NAME },
+  homepage: { path: '', title: 'Radix Wiki: $XRD, Scrypto & the Radix DLT Crypto Ecosystem', description: 'Radix is a layer-1 protocol built for DeFi, founded by Dan Hughes and running on Cerberus consensus. The community wiki for $XRD, Scrypto and the Radix Engine.', absoluteTitle: true },
   charts: { path: 'charts', title: 'Charts', description: 'Live Radix network charts: daily activity since Babylon, the $XRD price, staking and OciSwap trading week by week, top tokens and validators.', changeFrequency: 'daily', priority: 0.7 },
   'charts-validators': { path: 'charts/validators', title: 'Validators', description: 'Every Radix validator with its stake, fee, pending fee changes, 7-day uptime and owner stake, and how concentrated staking is.', changeFrequency: 'daily', priority: 0.7 },
   'charts-tokens': { path: 'charts/tokens', title: 'Tokens', description: 'The Radix tokens traded on OciSwap in the last 24 hours, ranked by volume, with each one\'s price and 24-hour change and a page of its own for supply and holders.', changeFrequency: 'daily', priority: 0.7 },
@@ -51,6 +47,9 @@ export const SITEMAP_PAGES = Object.values(STATIC_PAGES).filter(p => p.path && p
 export const STATIC_PATH_TYPES = new Map(
   Object.entries(STATIC_PAGES).filter(([, p]) => p.path).map(([type, p]) => [p.path, type]),
 );
+
+/** The article Latest News lives in, served at /news. */
+export const NEWS_PAGE = { tagPath: 'blog', slug: 'latest-news' } as const;
 
 /**
  * Articles served at the site root instead of under their category: the legal

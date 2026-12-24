@@ -13,13 +13,14 @@ import { pagePath, pageUrl } from '@/lib/utils';
 import { parseChartEvents, type NetworkEvent } from '@/lib/radix/events';
 import { getSortOrder, getMetadataKeys, TAG_TREE } from '@/lib/tags';
 import type { WikiAuthor, WikiPage, IdeasPage } from '@/types';
-import type { Block, ListBlock, RssFeedBlock } from '@/types/blocks';
+import { RSS_LIMIT, type Block, type ListBlock, type RssFeedBlock } from '@/types/blocks';
 import { blockLimit, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
 import { today } from 'wiki-formant/blocks';
 import type { ChangeType } from 'wiki-formant/versioning';
 import { leafBlocks } from '@/lib/block-utils';
 import { sanitizePage } from '@/lib/sanitize';
-import { NEWS_PAGE, readNews, type News } from '@/lib/news';
+import { readNews, type News } from '@/lib/news';
+import { NEWS_PAGE } from '@/lib/static-pages';
 import { RECAP_PREFIX } from '@/lib/week-in-review';
 import { checklistProgress } from '@/lib/checklist';
 
@@ -435,7 +436,7 @@ export async function resolveBlockData(blocks: Block[]): Promise<Block[]> {
 
   await Promise.all([
     ...lists.map(async b => { b.items = await listPages(b); }),
-    ...feeds.map(b => getFeedItems(b.url, b.limit || 20).then(items => { b.resolvedItems = items; }, () => {})),
+    ...feeds.map(b => getFeedItems(b.url, b.limit || RSS_LIMIT).then(items => { b.resolvedItems = items; }, () => {})),
   ]);
   return blocks;
 }

@@ -35,6 +35,8 @@ export type ListBlock = CoreListBlock & { items?: WikiPage[] };
 export interface AssetPriceBlock extends BaseBlock { type: 'assetPrice'; resourceAddress?: string; showChange?: boolean; showChart?: boolean; chartTimeframe?: ChartRange; }
 /** Daily network activity, live: the /charts series for one metric, fetched on the reader's side. */
 export interface NetworkChartBlock extends BaseBlock { type: 'networkChart'; metric: ActivityMetric; range?: ChartRange; }
+/** Items a feed shows when its block sets no `limit`. */
+export const RSS_LIMIT = 15;
 export interface RssFeedBlock extends BaseBlock { type: 'rssFeed'; url: string; limit?: number; resolvedItems?: { title: string; link: string; image?: string; source: string; date?: string; description?: string }[]; }
 export interface TipJarBlock extends BaseBlock { type: 'tipJar'; address: string; label?: string; message?: string; }
 

@@ -31,7 +31,7 @@ import { processHtml } from '@/lib/html';
 import { useFetch } from '@/hooks';
 import { Badge, TipJarQr } from '@/components/ui';
 import type { WikiPage, PageMetadata } from '@/types';
-import type { Block, ListBlock, AssetPriceBlock, NetworkChartBlock, RssFeedBlock, InfoboxBlock, AtomicBlock, TipJarBlock, BannerVariant } from '@/types/blocks';
+import { RSS_LIMIT, type Block, type ListBlock, type AssetPriceBlock, type NetworkChartBlock, type RssFeedBlock, type InfoboxBlock, type AtomicBlock, type TipJarBlock, type BannerVariant } from '@/types/blocks';
 import { getMetadataKeys } from '@/lib/tags';
 import { metadataRows } from '@/lib/taxonomy';
 import { assigneeName } from '@/lib/assignee';
@@ -168,7 +168,7 @@ function RssFeedBlockView({ block }: { block: RssFeedBlock }) {
     <div className="rss-feed">
       <div className="rss-feed-scroll">
         <div className="stack-sm">
-          {items.slice(0, block.limit || 15).map((item, i) => (
+          {items.slice(0, block.limit || RSS_LIMIT).map((item, i) => (
             <div key={i} className="rss-card">
               {item.image && (
                 <div className="rss-card-image">

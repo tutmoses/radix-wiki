@@ -104,12 +104,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   // one table that also drives the sitemap and llms.txt.
   const staticPage = STATIC_PAGES[parsed.type];
   if (staticPage) {
-    const { path: staticPath, title, description, noindex, absoluteTitle, imageTitle } = staticPage;
+    const { path: staticPath, title, description, noindex, absoluteTitle } = staticPage;
     const url = staticPath ? `${SITE_URL}/${staticPath}` : SITE_URL;
     // /charts unfurls with its numbers; the meta description stays the fixed one search indexes.
     const live = parsed.type === 'charts' ? await chartsHeadline() : null;
     // The homepage is a row with a banner like any article, and its card is that banner.
     const banner = parsed.type === 'homepage' ? (await getHomepage())?.bannerImage : null;
+    // Its document title is keyword-length, so the card carries the wiki's name instead.
+    const imageTitle = parsed.type === 'homepage' ? SITE_NAME : undefined;
     const og = ogMetadata({ title, description: live ?? description, url, imageTitle, banner });
     return {
       // The chart pages name the network they chart, as a short article names its section.

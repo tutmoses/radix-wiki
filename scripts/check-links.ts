@@ -12,8 +12,9 @@
 //   node scripts/check-links.ts contents/tech         # only this tag subtree
 //   node scripts/check-links.ts ecosystem --json      # machine-readable
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { auditLinks, mapLimit, printLinkAudit, probeExternal, unverifiableReason } from 'wiki-formant/link-check';
+import { ROOT_ARTICLES, STATIC_PAGES } from '../src/lib/static-pages.ts';
 import { withClient } from './wiki-utils.ts';
 
 const args = process.argv.slice(2);
@@ -26,7 +27,8 @@ const UNVERIFIABLE_EMBED_HOSTS = new Map([
   ['widgets.sociablekit.com', 'widget shell rendering only "Shopify Store" — 200 says nothing about the store ID'],
 ]);
 
-const STATIC_PATHS = ['/', '/welcome', '/rewards', '/search', '/maintenance', '/charts', '/charts/validators', '/charts/tokens', '/AGENTS.md'];
+/** The app's own routes and the articles served at the root; /AGENTS.md is a rewrite, so no route file names it. */
+const STATIC_PATHS = [...Object.values(STATIC_PAGES).map(p => `/${p.path}`), ...[...ROOT_ARTICLES.keys()].map(p => `/${p}`), '/AGENTS.md'];
 const CONVENTION_ROUTES: Record<string, string> = { 'sitemap.ts': '/sitemap.xml', 'robots.ts': '/robots.txt', 'manifest.ts': '/manifest.webmanifest' };
 const LINK_ROT_EXEMPT = new Set(['/contents/tech/operations/wiki-maintenance-log']);
 const MAX_STANDARD_BYTES = 500 * 1024;
@@ -47,10 +49,6 @@ const appRoutePaths = () =>
     name === 'route.ts' ? [`/${prefix}`.replace(/(.)\/$/, '$1')] : CONVENTION_ROUTES[name] && !prefix ? [CONVENTION_ROUTES[name]!] : [],
   );
 const publicAssetPaths = () => walk(new URL('../public/', import.meta.url), (name, prefix) => [`/${prefix}${name}`]);
-// The legal pages served at the root (`ROOT_ARTICLES` in src/lib/static-pages.ts), read
-// from source as wiki-utils reads LOCKED_PAGES: scripts cannot import `@/` modules.
-const rootArticlePaths = () =>
-  [...(readFileSync(new URL('../src/lib/static-pages.ts', import.meta.url), 'utf8').match(/ROOT_ARTICLES\s*=\s*new Map\(\[([\s\S]*?)\]\);/)?.[1] ?? '').matchAll(/\[\s*'([^']+)',/g)].map(m => `/${m[1]}`);
 
 type Embed = { kind: string; url: string };
 async function probeEmbed({ kind, url }: Embed) {
@@ -74,7 +72,7 @@ await withClient(async client => {
     [`${prefix}%`],
   )) as { rows: Row[] };
 
-  const livePaths = new Set([...STATIC_PATHS, ...appRoutePaths(), ...publicAssetPaths(), ...rootArticlePaths()]);
+  const livePaths = new Set([...STATIC_PATHS, ...appRoutePaths(), ...publicAssetPaths()]);
   const { rows: allRows } = (await client.query(`SELECT slug, "tagPath" AS tag_path FROM "WikiPage" WHERE "siteId" = ''`)) as { rows: Row[] };
   for (const r of allRows) {
     livePaths.add(`/${r.tag_path}/${r.slug}`);

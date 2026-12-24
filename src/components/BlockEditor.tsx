@@ -22,7 +22,7 @@ import { DAILY_RANGES } from '@/components/charts/format';
 import { Button, TipJarQr } from '@/components/ui';
 import { embedNodes } from 'wiki-formant/tiptap';
 import { TabGroup, TabItem, CodeBlock, HeadingIds } from '@/lib/tiptap/extensions';
-import type { AtomicBlock, Block, BlockType, InfoboxBlock, AssetPriceBlock, NetworkChartBlock, RssFeedBlock, TipJarBlock, ListBlock } from '@/types/blocks';
+import { RSS_LIMIT, type AtomicBlock, type Block, type BlockType, type InfoboxBlock, type AssetPriceBlock, type NetworkChartBlock, type RssFeedBlock, type TipJarBlock, type ListBlock } from '@/types/blocks';
 
 // The upload endpoint is this app's, so the hook takes the uploader rather than
 // owning one. Module-level because the hook's upload callback depends on it.
@@ -146,7 +146,7 @@ function RssFeedEdit({ block, onUpdate }: EditProps<RssFeedBlock>) {
       <Field label="Feed URL">
         <input type="text" className="input" value={block.url} onChange={e => onUpdate({ ...block, url: e.target.value })} placeholder="https://example.com/feeds.json" />
       </Field>
-      <LimitField label="Items per page" value={block.limit || 20} onChange={limit => onUpdate({ ...block, limit })} />
+      <LimitField label="Items per page" value={block.limit || RSS_LIMIT} onChange={limit => onUpdate({ ...block, limit })} />
     </div>
   );
 }
