@@ -40,7 +40,7 @@
     "rehype-stringify": "^10.0.1",
     "sharp": "^0.35.3",
     "unified": "^11.0.5",
-    "wiki-formant": "^0.167.0",
+    "wiki-formant": "^0.168.0",
     "zustand": "^5.0.7"
   },
   "devDependencies": {
