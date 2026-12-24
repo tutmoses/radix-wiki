@@ -34,87 +34,6 @@ function radixEngine() {
 }
 
 
-// ============================ The Developer Path ===========================
-// The route through /developers, in the order the sections are meant to be read.
-// NOT embedded in the page: /developers carries an HTML stepper instead, because
-// a diagram gives a reader no affordance that it can be clicked and a 920px
-// canvas scaled into a phone column renders its labels at about eight pixels.
-// This builds the 2x PNG that serves as the section's social card. The <a> boxes
-// are kept — they cost nothing in the PNG and make the SVG usable on its own.
-// Counts and difficulty come from the guides' own metadata.difficulty; keep them
-// in step when guides are added or moved.
-function developerPath() {
-  const W = 920, H = 680, L = 48, R = W - L, w = R - L;
-
-  // An <a> whose only child is a <rect> has no text, and normaliseLinks replaces
-  // a text-less anchor's contents with a label derived from its href — so the
-  // link must always wrap the card's <text> too, never the box alone.
-  const link = (href, inner) => `<a href="${href}">${inner}</a>`;
-  const chevron = (x, y, col) =>
-    `<path d="M${x},${y - 4} L${x + 4.5},${y} L${x},${y + 4}" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const pill = (xRight, y, label, col) => {
-    const pw = label.length * 6.1 + 18;
-    return `<rect x="${xRight - pw}" y="${y - 12}" width="${pw}" height="18" rx="9" fill="none" stroke="${col}" stroke-width="0.9"/>`
-      + t(xRight - pw / 2, y + 1, label, { size: 10, w: 700, fill: col, font: MONO, anchor: 'middle', ls: '0.04em' });
-  };
-
-  let b = paras(L, 150, 'Only the first four sections are a sequence \u2014 each stage assumes the one above it. The last three are branches, taken when a project needs them.', 116, { size: 14, lh: 21, fill: C.text2 });
-
-  b += sectionLabel(L, 210, 'THE CORE PATH \u2014 IN ORDER');
-
-  const stages = [
-    { n: 1, name: 'Getting Started', slug: 'getting-started', meta: '3 \u00b7 Beginner', col: C.getaway,
-      desc: 'Install the toolchain, write a first blueprint, deploy to Stokenet and then mainnet.' },
-    { n: 2, name: 'Scrypto', slug: 'scrypto', meta: '9 \u00b7 Beginner to Advanced', col: C.getaway,
-      desc: 'Resources and NFTs, authorization and badges, testing, and the design patterns.' },
-    { n: 3, name: 'Transactions', slug: 'transactions', meta: '5 \u00b7 Intermediate to Advanced', col: C.jupiter,
-      desc: 'The manifest language, the transaction lifecycle, fees, addresses and entity types.' },
-    { n: 4, name: 'Frontend', slug: 'frontend', meta: '4 \u00b7 Intermediate', col: C.jupiter,
-      desc: 'The dApp Toolkit, the Gateway SDK, ROLA wallet login, and dApp verification.' },
-  ];
-
-  const y0 = 228, h = 60, gap = 12, chipX = L + 34, cardX = L + 56;
-  // The spine runs behind the chips, so the four rows read as one ordered run
-  // rather than four unrelated boxes.
-  b += `<line x1="${chipX}" y1="${y0 + h / 2}" x2="${chipX}" y2="${y0 + 3 * (h + gap) + h / 2}" stroke="${C.hair}" stroke-width="1.5"/>`;
-  stages.forEach((st, i) => {
-    const y = y0 + i * (h + gap), mid = y + h / 2;
-    let row = card(cardX, y, R - cardX, h, i === 0);
-    row += `<rect x="${cardX}" y="${y}" width="3" height="${h}" fill="${st.col}"/>`;
-    row += `<circle cx="${chipX}" cy="${mid}" r="14" fill="${C.bg}"/>`;
-    row += numChip(chipX, mid, st.n, st.col);
-    row += t(cardX + 20, y + 25, st.name, { size: 16, w: 700, fill: st.col });
-    row += pill(R - 34, y + 23, st.meta, C.muted);
-    row += t(cardX + 20, y + 45, st.desc, { size: 12.5, w: 400, fill: C.text2 });
-    row += chevron(R - 22, mid, C.neut);
-    b += link(`/developers/${st.slug}`, row);
-  });
-
-  const by = y0 + 4 * (h + gap) + 20;
-  b += sectionLabel(L, by, 'THEN, AS THE PROJECT NEEDS IT');
-  const branches = [
-    { name: 'Infrastructure', slug: 'infrastructure', meta: '3 guides', desc: 'Run a node, use the public APIs, integrate off-ledger services.' },
-    { name: 'AI Agents', slug: 'ai-agents', meta: '5 pages', desc: 'x402 payments, agent wallets, MCP servers, context packs.' },
-    { name: 'Tools', slug: 'tools', meta: '4 pages', desc: 'Manifest builders, event webhooks, the community SDKs.' },
-  ];
-  const cw = Math.floor((w - 2 * 14) / 3), cy = by + 18, ch = 78;
-  branches.forEach((br, i) => {
-    const x = L + i * (cw + 14);
-    let box = card(x, cy, cw, ch);
-    box += t(x + 16, cy + 25, br.name, { size: 14.5, w: 700, fill: C.getaway });
-    box += t(x + cw - 34, cy + 25, br.meta, { size: 10, w: 700, fill: C.muted, font: MONO, anchor: 'end', ls: '0.05em' });
-    box += paras(x + 16, cy + 45, br.desc, 33, { size: 12, lh: 15, fill: C.text2 });
-    box += chevron(x + cw - 22, cy + 21, C.neut);
-    b += link(`/developers/${br.slug}`, box);
-  });
-
-  return {
-    W, H, title: 'The Route to Mastery', tag: 'DEVELOPER PATH',
-    note: '33 guides across seven sections \u00b7 start at Installing Scrypto',
-    body: b,
-  };
-}
-
 // ============================ Radix Organizational Structure ===============
 // Boxes-and-connectors org chart grounded in radix.wiki's own pages
 // (ecosystem/radix-foundation, ecosystem/rdx-works, ecosystem/radix-accountability-council,
@@ -613,7 +532,6 @@ function tokenCompanyFlows() {
 export const GRAPHICS = [
   { file: '01-radix-engine', build: radixEngine },
   { file: '02-org-structure', build: radixOrgChart },
-  { file: '03-developer-path', build: developerPath },
   { file: '04-cerberus-commit', build: cerberusCommit },
   { file: '05-hyperscale-layers', build: hyperscaleLayers },
   { file: '06-hyperscale-commit', build: hyperscaleCommit },

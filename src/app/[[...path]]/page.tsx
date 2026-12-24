@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { EmptyState, JsonLd } from 'wiki-formant/react-server';
 import { parsePath } from '@/lib/path';
-import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSubtreeRefs, getPageRef, getIdeasPages, getPageHistory, findDeletion, resolveBlockData, getPageByAsset, getSiblingPages, getAssetPages, getTitleIndex } from '@/lib/wiki';
+import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSubtreeRefs, getPageRef, getIdeasPages, getPageHistory, findDeletion, resolveBlockData, getSiblingPages, getAssetPages, getTitleIndex } from '@/lib/wiki';
 import { getMaintenanceQueues } from '@/lib/maintenance';
 import { getSession } from '@/lib/auth';
 import { rankRelated, taxonomy } from '@/lib/taxonomy';
@@ -408,7 +408,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   if (parsed.type === 'charts-tokens') return <TokensView />;
   if (parsed.type === 'token-detail') {
     if (!await isListedToken(parsed.tokenAddress)) notFound();
-    const wikiPage = await getPageByAsset(parsed.tokenAddress);
+    const wikiPage = (await getAssetPages())[parsed.tokenAddress] ?? null;
     return <TokenDetailView address={parsed.tokenAddress} wikiPage={wikiPage} />;
   }
 

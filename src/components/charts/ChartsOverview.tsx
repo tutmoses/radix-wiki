@@ -12,7 +12,7 @@ import { WEEKLY_PAGE } from '@/lib/week-in-review';
 import { eventMarkers } from '@/lib/radix/events';
 import { ACTIVITY_METRICS } from '@/lib/radix/metrics';
 import { XRD_ADDRESS } from '@/lib/radix/config';
-import { getLatestRecap, getNetworkEvents, getPageByAsset } from '@/lib/wiki';
+import { getAssetPages, getLatestRecap, getNetworkEvents } from '@/lib/wiki';
 import { pagePath } from '@/lib/utils';
 import { SITE_URL } from '@/lib/site';
 import { datasetLd } from '@/lib/entity-ld';
@@ -110,7 +110,7 @@ export default async function ChartsOverview() {
     getWeeklySnapshots().catch(() => null),
     getDexStats(),
     getLatestRecap().catch(() => null),
-    getPageByAsset(XRD_ADDRESS).catch(() => null),
+    getAssetPages().then(pages => pages[XRD_ADDRESS], () => null),
     getNetworkEvents().catch(() => []),
   ]);
   const xrd = tokens?.find(t => t.address === XRD_ADDRESS);

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
 import { cn, shortenAddress } from '@/lib/utils';
+import { dashboardEntity } from '@/lib/radix/config';
 import { DataTable, type Column } from './DataTable';
 import { EntityIcon } from './EntityIcon';
 import { formatXrd, formatPercent } from './format';
@@ -33,7 +34,7 @@ const COLUMNS: Column<ValidatorRow>[] = [
             </Link>
           )}
         </div>
-        <a href={`https://dashboard.radixdlt.com/network-staking/${v.address}`} target="_blank" rel="noopener" className="caption hover:text-accent">{shortenAddress(v.address)}</a>
+        <a href={dashboardEntity(v.address).href} target="_blank" rel="noopener" className="caption hover:text-accent">{shortenAddress(v.address)}</a>
       </>
     ),
   },

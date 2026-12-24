@@ -21,8 +21,8 @@
   /* Every colour a hover or a state changes, eased together. */
   --ease-ui: var(--default-transition-duration) var(--default-transition-timing-function);
   --transition-colors: color var(--ease-ui), background-color var(--ease-ui), border-color var(--ease-ui), outline-color var(--ease-ui), text-decoration-color var(--ease-ui), fill var(--ease-ui), stroke var(--ease-ui);
-  /* The rail's rows (base.css's `wiki-rail__*`) on one vertical rhythm, which
-     `npm run lint` holds them to: --rail-row, --rail-gap, --rail-section. */
+  /* The rail's rows (base.css's `wiki-rail__*`) on one vertical rhythm:
+     --rail-row, --rail-gap, --rail-section. */
   --rail-pad-block: 1rem 6rem;
   --rail-section: 1.25rem;
   --rail-gap: 0.0625rem;
@@ -111,9 +111,6 @@
   --color-info-muted: rgba(204, 209, 255, 0.12);
   /* github-dark, the highlighter's theme, so an unhighlighted block matches a highlighted one. */
   --color-code-bg: #24292e;
-  --color-code-tabs-bg: #1e2228;
-  /* The /charts canvas reads these two by name: its axis labels and grid, and the series is accent. */
-  --color-chart-axis: #8b8fa3;
   --text-h1: 1.8rem;
   --text-h2: 1.6rem;
   --text-h3: 1.4rem;
@@ -433,7 +430,6 @@
   .user-avatar { flex-shrink: 0; border-radius: 9999px; }
   .user-avatar-sm { height: 1.25rem; width: 1.25rem; }
   .user-avatar-md { height: 1.75rem; width: 1.75rem; }
-  .user-avatar-lg { height: 2.5rem; width: 2.5rem; }
 
   /* ===== SEARCH ===== */
   /* `HeaderSearch`, whose dropdown is base.css's `search-field__*`: a magnifier

@@ -153,14 +153,7 @@ export const getCategoryHub = async (tagPath: string) => tagPath ? getPage(tagPa
 export type PageRef = { tagPath: string; slug: string; title: string };
 const PAGE_REF_SELECT = { tagPath: true, slug: true, title: true } as const;
 
-/** The article a token belongs to: the page whose `assets` names it, an ecosystem project's or $XRD's own. */
-export const getPageByAsset = cached('getPageByAsset',
-  async (resourceAddress: string): Promise<PageRef | null> => {
-    return prisma.wikiPage.findFirst({ where: { siteId: '', metadata: { path: ['assets'], equals: resourceAddress } }, select: PAGE_REF_SELECT });
-  },
-);
-
-/** Every page that names a token in `assets`, by the token's address, for the token tables. */
+/** The article each token belongs to, by the token's address: the page whose `assets` names it, an ecosystem project's or $XRD's own. */
 export const getAssetPages = cached('getAssetPages',
   async (): Promise<Record<string, PageRef>> => {
     const rows = await prisma.wikiPage.findMany({ where: { siteId: '', metadata: { path: ['assets'], string_starts_with: 'resource_' } }, select: { ...PAGE_REF_SELECT, metadata: true } });

@@ -142,7 +142,7 @@ export const TAG_HIERARCHY: TagNode[] = [
   {
     name: '💡 Ideas Pipeline',
     slug: 'ideas',
-    sort: 'recent' as SortOrder,
+    sort: 'recent',
     description: 'A community-curated pipeline of proposals, feature requests, and research ideas for Radix — tracked from discussion through delivery.',
     metadataKeys: [
       { key: 'status', label: 'Status:', type: 'select', options: ['🔴 Discussion', '🟠 Proposed', '🟡 Approved', '🔵 In Progress', '🟢 Done'], required: true },

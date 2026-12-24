@@ -4,8 +4,8 @@ import { Fragment } from 'react';
 import Image from 'next/image';
 import { cn, generateIdenticon } from '@/lib/utils';
 
-type AvatarSize = 'sm' | 'md' | 'lg';
-const AVATAR_PX: Record<AvatarSize, number> = { sm: 20, md: 28, lg: 40 };
+type AvatarSize = 'sm' | 'md';
+const AVATAR_PX: Record<AvatarSize, number> = { sm: 20, md: 28 };
 
 export function UserAvatar({ seed, avatarUrl, size = 'sm', className }: {
   /** Identicon seed — the user id where one exists, so the same user renders the
