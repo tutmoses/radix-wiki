@@ -18,3 +18,10 @@ export type ActivityMetric = (typeof ACTIVITY_METRICS)[number]['key'];
 export const isActivityMetric = (key: unknown): key is ActivityMetric => ACTIVITY_METRICS.some(m => m.key === key);
 
 export const activityLabel = (key: ActivityMetric) => ACTIVITY_METRICS.find(m => m.key === key)!.label;
+
+/** The last value against the mean of up to `count` before it, as a percentage; NaN with nothing to compare, which `Change` leaves out. */
+export function changeOnMean(values: number[], count: number): number {
+  const before = values.slice(-1 - count, -1);
+  const mean = before.reduce((sum, v) => sum + v, 0) / before.length;
+  return mean > 0 ? ((values.at(-1)! - mean) / mean) * 100 : NaN;
+}

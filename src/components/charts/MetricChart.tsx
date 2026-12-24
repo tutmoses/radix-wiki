@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { TimeChart, formatChartValue, stepDecimals, type ChartAggregate, type ChartRange, type ChartStep, type ChartView } from 'wiki-formant/chart';
 import { cn } from '@/lib/utils';
 import { eventMarkers, type NetworkEvent } from '@/lib/radix/events';
+import { changeOnMean } from '@/lib/radix/metrics';
 import { DAILY_RANGES, longDay } from './format';
 import { Change } from './StatGrid';
 
@@ -90,11 +91,8 @@ export function MetricChart<K extends string>({ points, metrics, param, period, 
   const headline = useMemo(() => {
     const last = series.at(-1);
     if (!last) return null;
-    const before = series.slice(-1 - compare.points, -1);
-    const mean = before.reduce((sum, p) => sum + p.value, 0) / (before.length || 1);
-    const change = before.length && mean > 0 ? ((last.value - mean) / mean) * 100 : undefined;
     const high = series.reduce((top, p) => (p.value > top.value ? p : top), last);
-    return { last, change, high };
+    return { last, change: changeOnMean(series.map(p => p.value), compare.points), high };
   }, [series, compare.points]);
 
   const markers = useMemo(() => eventMarkers(events), [events]);
@@ -117,7 +115,7 @@ export function MetricChart<K extends string>({ points, metrics, param, period, 
           <span className="text-small text-text-muted">
             {current.label}, {period === 'week' ? 'week of ' : ''}{longDay(headline.last.time)}
           </span>
-          {headline.change !== undefined && !current.percent && (
+          {!current.percent && (
             <Change percent={headline.change} label={`vs ${compare.label}`} className="text-small" />
           )}
           {headline.high !== headline.last && (

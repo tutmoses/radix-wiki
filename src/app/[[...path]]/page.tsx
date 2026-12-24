@@ -463,7 +463,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     // each subcategory holds, so a container does not flatten its subtree into
     // a second grid beneath them. Count, sort, facets, letter and cards are
     // `wiki-formant/category`, the view miow's wikis draw too.
-    const { sort, total, pages, filters, letter, facets, letters, clearHref, sections: subcategories } = await categoryView(
+    const { sections: subcategories, all, sortable, sortHref, ...listing } = await categoryView(
       { tree: TAG_TREE, taxonomy, pages: { list: (t, { sort, limit }) => getCategoryPages(t, sort, limit), subtree: getSubtreeRefs } },
       parsed.tagPath, query,
     );
@@ -475,11 +475,9 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     return (
       <>
         {hub && <JsonLd data={pageLd(hub, categoryUrl, await getTitleIndex()).article} />}
-        <JsonLd data={categoryLd(categoryName, categoryUrl, pages.length ? pages : subcategories, tag?.description)} />
+        <JsonLd data={categoryLd(categoryName, categoryUrl, listing.pages.length ? listing.pages : subcategories, tag?.description)} />
         <CategoryView
-          tagPath={tagSegments} pages={pages} sort={sort} total={total}
-          facetGroups={facets} filters={filters}
-          letters={letters} letter={letter} clearHref={clearHref} subcategories={subcategories} mainArticle={mainArticle}
+          tagPath={tagSegments} listing={listing} subcategories={subcategories} mainArticle={mainArticle}
           hub={hub} news={hub ? tickerNews(await getNews()) : []} nowMs={nowMs}
         />
       </>

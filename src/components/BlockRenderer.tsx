@@ -65,21 +65,30 @@ export const pageCover: CoverFn = ({ href, picture }) => (
   />
 );
 
-const PageCard = memo(function PageCard({ page }: { page: WikiPage }) {
+/**
+ * A page as a card. `listed` is one in its category's own results: its title is
+ * a heading, and it says its status, where a card met elsewhere says its age and
+ * its section.
+ */
+export const PageCard = memo(function PageCard({ page, listed = false }: { page: WikiPage; listed?: boolean }) {
   const now = useNow();
   const leafTag = findTagByPath(page.tagPath.split('/'));
   const href = pagePath(page.tagPath, page.slug);
+  const snippet = page.metadata.excerpt || page.snippet || describe(openingText(page.content));
 
   return (
     <Link href={href} className="group">
       <div className="page-card">
-        <Covered cover={pageCover} href={href} picture={page.bannerImage} label={page.title} />
+        <Covered cover={pageCover} href={href} picture={page.bannerImage} label={page.title} as={listed ? 'h3' : 'span'} />
         <div className="page-card-body">
-          {(() => { const snippet = page.snippet ?? describe(openingText(page.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
-          <div className="page-card-meta">
-            <small className="row text-text-muted"><Clock size={12} />{relativeTime(page.updatedAt, now, AGO)}</small>
-            {leafTag && <Badge variant="secondary" className="truncate max-w-full">{leafTag.name}</Badge>}
-          </div>
+          {listed && page.metadata.status && <small className="text-text-muted">{page.metadata.status}</small>}
+          {snippet && <p className="page-card-snippet">{snippet}</p>}
+          {!listed && (
+            <div className="page-card-meta">
+              <small className="row text-text-muted"><Clock size={12} />{relativeTime(page.updatedAt, now, AGO)}</small>
+              {leafTag && <Badge variant="secondary" className="truncate max-w-full">{leafTag.name}</Badge>}
+            </div>
+          )}
         </div>
       </div>
     </Link>

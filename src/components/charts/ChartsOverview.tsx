@@ -10,7 +10,7 @@ import { getLedgerDays, type LedgerDayPoint } from '@/lib/radix/activity';
 import { getWeeklySnapshots, type WeeklyPoint } from '@/lib/radix/weekly';
 import { WEEKLY_PAGE } from '@/lib/week-in-review';
 import { eventMarkers } from '@/lib/radix/events';
-import { ACTIVITY_METRICS } from '@/lib/radix/metrics';
+import { ACTIVITY_METRICS, changeOnMean } from '@/lib/radix/metrics';
 import { XRD_ADDRESS } from '@/lib/radix/config';
 import { getAssetPages, getLatestRecap, getNetworkEvents } from '@/lib/wiki';
 import { pagePath } from '@/lib/utils';
@@ -37,17 +37,8 @@ const STAKING_METRICS: Metric<Exclude<keyof WeeklyPoint, 'time'>>[] = [
 
 const shortDay = (time: number) => new Date(time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-/** The last stored day against the mean of the thirty before it. */
-function lastDay(days: LedgerDayPoint[]) {
-  const last = days.at(-1);
-  if (!last) return null;
-  const before = days.slice(-31, -1);
-  const mean = before.reduce((sum, d) => sum + d.transactions, 0) / (before.length || 1);
-  return { last, change: mean > 0 ? ((last.transactions - mean) / mean) * 100 : NaN };
-}
-
 function statCards(stats: NetworkStats | null, xrd: TokenSummary | undefined, days: LedgerDayPoint[]): Stat[] {
-  const day = lastDay(days);
+  const day = days.at(-1);
   return [
     ...(xrd ? [{
       icon: CircleDollarSign, value: `$${formatPriceSubscript(xrd.price)}`, label: '$XRD on OciSwap',
@@ -58,8 +49,8 @@ function statCards(stats: NetworkStats | null, xrd: TokenSummary | undefined, da
       { icon: Server, value: String(stats.staking.active), label: `Active validators, of ${stats.staking.registered} registered` },
     ] : []),
     ...(day ? [{
-      icon: ArrowLeftRight, value: day.last.transactions.toLocaleString('en-US'), label: `Transactions on ${shortDay(day.last.time)}`,
-      change: { percent: day.change, label: 'vs 30-day average' },
+      icon: ArrowLeftRight, value: day.transactions.toLocaleString('en-US'), label: `Transactions on ${shortDay(day.time)}`,
+      change: { percent: changeOnMean(days.map(d => d.transactions), 30), label: 'vs 30-day average' },
     }] : []),
     ...(stats ? [{ icon: Layers, value: formatXrd(stats.xrdSupply), label: '$XRD supply' }] : []),
   ];

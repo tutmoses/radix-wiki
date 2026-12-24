@@ -8,7 +8,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { ArrowRight, Plus, ArrowDownAZ, RefreshCw, Rss, SlidersHorizontal } from 'lucide-react';
-import { BlockRenderer, findInfobox, infoboxHasContent, InfoboxSidebar, pageCover } from '@/components/BlockRenderer';
+import { BlockRenderer, findInfobox, infoboxHasContent, InfoboxSidebar, PageCard, pageCover } from '@/components/BlockRenderer';
 import { UserAvatar } from '@/components/UserAvatar';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { PageActions } from '@/components/PageActions';
@@ -20,20 +20,18 @@ import { checklistProgress } from '@/lib/checklist';
 import { Button } from '@/components/ui';
 import { useAuth, useStore } from '@/hooks';
 import { bannerPalette, categoryLabel, cn, pagePath } from '@/lib/utils';
-import { Covered, PageBanner } from 'wiki-formant/banner';
-import { describe } from 'wiki-formant/metadata';
-import { openingText } from 'wiki-formant/text';
+import { PageBanner } from 'wiki-formant/banner';
 import { seeAlsoHeading, slugifyHeading } from 'wiki-formant/headings';
 import { SITE_NAME, SITE_URL } from '@/lib/site';
 import { AGO, useNow } from '@/lib/now';
 import { findTagByPath, isWithin, type SortOrder } from '@/lib/tags';
-import { type Control, type FacetControlGroup, type FacetFilters, type SharedFacet } from '@/lib/taxonomy';
+import type { FacetFilters, SharedFacet } from '@/lib/taxonomy';
 import { freshnessBanner, relativeTime } from 'wiki-formant/freshness';
 import { ArticleMeta, FacetBar, FacetSummary, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
 import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
-import type { CategorySection } from 'wiki-formant/category';
+import type { categoryView, CategorySection } from 'wiki-formant/category';
 import { defaultHref } from 'wiki-formant/taxonomy';
 import type { WikiPage } from '@/types';
 
@@ -154,19 +152,21 @@ function CategoryHero({ description, mainArticle }: { description: string | unde
 }
 
 // ========== CATEGORY RESULTS BAR ==========
+/** What `categoryView` answers about a category's pages, less what stays on the server: the unnarrowed set and the link builder. */
+type Listing = Omit<Awaited<ReturnType<typeof categoryView<WikiPage>>>, 'all' | 'sections' | 'sortable' | 'sortHref'>;
+
 /**
  * One line above the grid: how much of the category you are looking at, and the
  * two controls that change it. The sentence and its Clear link are
  * `wiki-formant/react-server`'s, shared with the other wikis.
  */
-function ResultsBar({ name, tagPath, total, shown, sort, filters, letter, clearHref, hasRail, filtersOpen, onToggleFilters }: {
-  name: string; tagPath: string; total: number; shown: number; sort: SortOrder;
-  filters: FacetFilters; letter: string | undefined; clearHref: string | undefined; hasRail: boolean; filtersOpen: boolean; onToggleFilters: () => void;
+function ResultsBar({ name, tagPath, listing: { total, pages, sort, filters, letter, clearHref }, hasRail, filtersOpen, onToggleFilters }: {
+  name: string; tagPath: string; listing: Listing; hasRail: boolean; filtersOpen: boolean; onToggleFilters: () => void;
 }) {
   const narrowed = Object.keys(filters).length + (letter ? 1 : 0);
   return (
     <div className="results-bar">
-      <FacetSummary shown={shown} total={total} name={name} link={Link} {...(clearHref && { clearHref })} />
+      <FacetSummary shown={pages.length} total={total} name={name} link={Link} {...(clearHref && { clearHref })} />
       <div className="row">
         {hasRail && (
           <button type="button" className={cn('filter-toggle', narrowed > 0 && 'filter-toggle-active')} onClick={onToggleFilters} aria-expanded={filtersOpen}>
@@ -237,14 +237,13 @@ export function NewPageControl({ tagPath, noun = 'Page' }: { tagPath: string; no
 }
 
 /** The pages in a category: count bar, grid, filter rail. Stands alone, or runs under the category's hub article. */
-function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filters, letters, letter, clearHref, heading }: {
+function CategoryListing({ name, tagPath, listing, heading }: {
   /** The category's name, as the results bar says it. */
-  name: string; tagPath: string[]; pages: WikiPage[]; sort: SortOrder; total: number;
-  facetGroups: FacetControlGroup[]; filters: FacetFilters; letters: Control[]; letter: string | undefined; clearHref: string | undefined; heading: ReactNode;
+  name: string; tagPath: string; listing: Listing; heading: ReactNode;
 }) {
+  const { pages, facets, letters } = listing;
   const [showFilters, setShowFilters] = useState(false);
-  const pathStr = tagPath.join('/');
-  const hasRail = facetGroups.length > 0 || letters.length > 0;
+  const hasRail = facets.length > 0 || letters.length > 0;
 
   return (
     <div className="stack">
@@ -255,27 +254,14 @@ function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filte
           decided". Named for screen readers and outline parsers only; the bar
           below already says it on screen. */}
       <h2 className="sr-only">{name}</h2>
-      <ResultsBar
-        name={name} tagPath={pathStr} total={total} shown={pages.length} sort={sort} filters={filters} letter={letter} clearHref={clearHref}
-        hasRail={hasRail} filtersOpen={showFilters} onToggleFilters={() => setShowFilters(v => !v)}
-      />
+      <ResultsBar name={name} tagPath={tagPath} listing={listing} hasRail={hasRail} filtersOpen={showFilters} onToggleFilters={() => setShowFilters(v => !v)} />
       <div className={cn(hasRail && 'category-with-rail')}>
         <div className="category-results">
           {/* Nothing to list is said once, by the results bar: "No pages match
               these filters" with its Clear link, or "This section has no pages yet". */}
           {pages.length > 0 && (
             <div className="category-grid">
-              {pages.map(p => (
-                <Link key={p.id} href={pagePath(p.tagPath, p.slug)} className="group">
-                  <div className="page-card">
-                    <Covered cover={pageCover} href={pagePath(p.tagPath, p.slug)} picture={p.bannerImage} label={p.title} as="h3" />
-                    <div className="page-card-body">
-                      {p.metadata.status && <small className="text-text-muted">{p.metadata.status}</small>}
-                      {(() => { const snippet = p.metadata.excerpt || p.snippet || describe(openingText(p.content)); return snippet && <p className="page-card-snippet">{snippet}</p>; })()}
-                    </div>
-                  </div>
-                </Link>
-              ))}
+              {pages.map(p => <PageCard key={p.id} page={p} listed />)}
             </div>
           )}
         </div>
@@ -287,7 +273,7 @@ function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filte
             index leads: two lines against the facets' twenty, and the one
             control a 142-page category is for. */}
         <FacetBar
-          link={Link} facets={facetGroups} letters={letters}
+          link={Link} facets={facets} letters={letters}
           alphaLabel="Index" alphaFirst letterCounts="title" label="Filter this category"
           classNames={{
             root: cn('category-rail', showFilters && 'category-rail-open'),
@@ -302,11 +288,8 @@ function CategoryListing({ name, tagPath, pages, sort, total, facetGroups, filte
 }
 
 // ========== CATEGORY VIEW ==========
-export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters, letters, letter, clearHref, subcategories, mainArticle, hub, news, nowMs }: {
-  tagPath: string[]; pages: WikiPage[]; sort: SortOrder; total: number;
-  facetGroups: FacetControlGroup[]; filters: FacetFilters; letters: Control[]; letter: string | undefined;
-  /** Back to the whole category, when the view is narrowed. */
-  clearHref: string | undefined;
+export function CategoryView({ tagPath, listing: found, subcategories, mainArticle, hub, news, nowMs }: {
+  tagPath: string[]; listing: Listing;
   subcategories: CategorySection[]; mainArticle: PageRef | null; hub: WikiPage | null;
   /** The ticker under the hub's banner. */
   news: NewsItem[];
@@ -324,11 +307,10 @@ export function CategoryView({ tagPath, pages, sort, total, facetGroups, filters
   const hubControls = <div className="row-lg justify-end empty:hidden">{controlItems}</div>;
   // A category with no pages of its own and no subcategories still needs to
   // say so, and to offer the create control.
-  const listing = (total > 0 || (!hub && subcategories.length === 0)) && (
+  const listing = (found.total > 0 || (!hub && subcategories.length === 0)) && (
     <CategoryListing
-      name={categoryLabel(tag?.name ?? '') || tagPath.at(-1) || 'this section'} tagPath={tagPath} pages={pages} sort={sort} total={total}
-      facetGroups={facetGroups} filters={filters} letters={letters} letter={letter} clearHref={clearHref}
-      heading={hub && hubControls}
+      name={categoryLabel(tag?.name ?? '') || tagPath.at(-1) || 'this section'} tagPath={pathStr}
+      listing={found} heading={hub && hubControls}
     />
   );
   const sections = subcategories.length > 0 && (

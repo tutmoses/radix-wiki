@@ -12,7 +12,7 @@ import { BlockEditor, InfoboxEditor, uploadImage } from '@/components/BlockEdito
 import { findInfobox } from '@/components/BlockRenderer';
 import { EmptyState, Highlight, PageWithInfobox } from 'wiki-formant/react-server';
 import { Button, Input } from '@/components/ui';
-import { useAuth, useStore } from '@/hooks';
+import { useAuth, useFetch, useStore } from '@/hooks';
 import { pageBase, pagePath, refusalOf, refusalText, sendJson } from '@/lib/utils';
 import { isReservedSlug } from '@/lib/path';
 import { slugifyHeading } from 'wiki-formant/headings';
@@ -295,13 +295,11 @@ const saveWords: SaveWords = (_status, body, res) => refusalText(refusalOf(res, 
 
 /**
  * The $XRD gate, asked before any writing happens rather than met as a 403
- * after the save. `unknown` is a check that did not answer (an unreadable
- * balance, a dropped request): the requirement is stated and the save is still
- * allowed, since the route enforces it anyway. Only a shortfall's 403 refuses.
+ * after the save. While it is null the check has not answered, or could not (an
+ * unreadable balance, a dropped request): the requirement is stated and the save
+ * is still allowed, since the route enforces it anyway. Only a shortfall's 403 refuses.
  */
 type Gate =
-  | { kind: 'checking' }
-  | { kind: 'unknown' }
   | { kind: 'allowed' }
   | { kind: 'refused'; reason: string };
 
@@ -355,21 +353,14 @@ export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | n
   const [missing, setMissing] = useState<string[]>([]);
   const [revisionMessage, setRevisionMessage] = useState('');
   const [verified, setVerified] = useState(false);
-  const [gate, setGate] = useState<Gate>({ kind: 'checking' });
+  const { data: gate } = useFetch<Gate>(`/api/auth/gate?type=${isCreating ? 'create' : 'edit'}&tagPath=${encodeURIComponent(tagPath)}`, {
+    answers: [403],
+    transform: (body, status) => status === 403
+      ? { kind: 'refused', reason: body?.error || 'Your wallet does not hold enough $XRD to save here.' }
+      : { kind: 'allowed' },
+  });
   const isAuthor = user && page?.authorId === user.id;
   const metadataKeys = getMetadataKeys(tagPath.split('/'));
-
-  useEffect(() => {
-    let cancelled = false;
-    setGate({ kind: 'checking' });
-    fetch(`/api/auth/gate?type=${isCreating ? 'create' : 'edit'}&tagPath=${encodeURIComponent(tagPath)}`)
-      .then(async (r): Promise<Gate> => r.ok ? { kind: 'allowed' }
-        : r.status === 403 ? { kind: 'refused', reason: (await r.json().catch(() => ({}))).error || 'Your wallet does not hold enough $XRD to save here.' }
-        : { kind: 'unknown' })
-      .catch((): Gate => ({ kind: 'unknown' }))
-      .then(next => { if (!cancelled) setGate(next); });
-    return () => { cancelled = true; };
-  }, [isCreating, tagPath]);
 
   useEffect(() => {
     if (initial.editorIds.length === 0) return;
@@ -438,7 +429,7 @@ export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | n
     } catch { notDeleted(null, null); }
   };
 
-  const canSave = (isCreating ? !!title.trim() : true) && gate.kind !== 'refused' && !uploading;
+  const canSave = (isCreating ? !!title.trim() : true) && gate?.kind !== 'refused' && !uploading;
   useSaveShortcut(() => { if (canSave && canStart) save(); });
 
   const back = <Link href={viewPath}><Button variant="secondary"><ArrowLeft size={18} />Back</Button></Link>;
@@ -453,7 +444,7 @@ export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | n
   // On a shared board the card is the board's, not its filer's: whoever passes
   // the edit gate can delete it too. The API applies the same rule.
   const right = page && user ? deleteRight(page, user.id).kind : 'refused';
-  const canDelete = right === 'author' || (right === 'board' && gate.kind === 'allowed');
+  const canDelete = right === 'author' || (right === 'board' && gate?.kind === 'allowed');
   const backHref = isCreating ? `/${tagPath}` : viewPath;
   const saveLabel = isCreating ? (isSaving ? 'Creating...' : 'Create Page') : (isSaving ? 'Saving...' : 'Save Changes');
 
@@ -470,9 +461,9 @@ export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | n
         <Button onClick={save} disabled={!canStart || !canSave} size="sm" title={uploading ? 'Saves once the image has uploaded' : 'Save (⌘S)'}><Save size={16} />{uploading ? 'Uploading...' : saveLabel}</Button>
       </div>
       <header className="stack page-editor-head">
-        {gate.kind === 'refused' ? (
+        {gate?.kind === 'refused' ? (
           <div data-callout="warning"><p>{gate.reason}</p></div>
-        ) : gate.kind !== 'allowed' ? (
+        ) : !gate ? (
           <div data-callout="info"><p>{isCreating ? 'Creating a page in' : 'Editing the page at'} <code>{isCreating ? `/${tagPath}` : viewPath}</code> requires holding <strong>{getXrdRequired(isCreating ? 'create' : 'edit', tagPath).toLocaleString('en-US')} XRD</strong> in your connected wallet. {XRD_NOT_A_FEE}</p></div>
         ) : null}
         {write.phase.kind === 'failed' && <div data-callout="error"><p>{write.phase.error}</p></div>}

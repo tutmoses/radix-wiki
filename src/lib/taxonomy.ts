@@ -9,12 +9,7 @@
 import { createTaxonomy, defaultHref } from 'wiki-formant/taxonomy';
 import { getMetadataKeys } from '@/lib/tags';
 
-export type {
-  Control,
-  FacetControlGroup,
-  FacetFilters,
-  SharedFacet,
-} from 'wiki-formant/taxonomy';
+export type { FacetFilters, SharedFacet } from 'wiki-formant/taxonomy';
 
 // This wiki mounts its categories at the root, the shape `defaultHref` encodes.
 export const taxonomy = createTaxonomy({
