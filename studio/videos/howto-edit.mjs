@@ -18,7 +18,7 @@ export default async (ctx) => howto(ctx, {
 }, async (s) => {
   // ① Open
   await s.caption("① Open", "Signed in, every article shows a pencil at the top. Press it to edit.");
-  await s.kenBurnsOn("nav.page-actions", { scale: 1.8, zoomMs: 800, holdMs: 1300, restMs: 600 });
+  await s.kenBurnsOn('.page-action[aria-label="Edit"]', { scale: 1.8, zoomMs: 800, holdMs: 1300, restMs: 600 });
   await s.follow('.page-action[aria-label="Edit"]', `${TEXT} p`);
 
   // ② Write

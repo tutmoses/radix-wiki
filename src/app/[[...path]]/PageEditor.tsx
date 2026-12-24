@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Save, Trash2, Link2, Upload, X, Image as ImageIcon } from 'lucide-react';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
-import { PageActions } from '@/components/PageActions';
 import { BlockEditor, InfoboxEditor, uploadImage } from '@/components/BlockEditor';
 import { findInfobox } from '@/components/BlockRenderer';
 import { EmptyState, Highlight, PageWithInfobox } from 'wiki-formant/react-server';
@@ -453,7 +452,6 @@ export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | n
       <RailHeadings headings={headings} />
       <Breadcrumbs
         path={[...tagPath.split('/'), slug].filter(Boolean)} suffix={isCreating ? 'Create' : 'Edit'}
-        actions={page && <PageActions historyHref={`${base}/history`} page={page} />}
       />
       {/* A child of the article, not the header, so it stays stuck for the whole edit. */}
       <div className="editor-bar">

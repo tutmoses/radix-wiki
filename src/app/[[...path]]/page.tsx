@@ -10,8 +10,8 @@ import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSub
 import { getMaintenanceQueues } from '@/lib/maintenance';
 import { getSession } from '@/lib/auth';
 import { rankRelated, taxonomy } from '@/lib/taxonomy';
-import { categoryView } from 'wiki-formant/category';
-import { findTagByPath, getMainArticle, getSortOrder, isWithin, tagLabel, TAG_TREE, type SortOrder } from '@/lib/tags';
+import { categorySort, categoryView, sortControls } from 'wiki-formant/category';
+import { findTagByPath, getMainArticle, getSortOrder, isWithin, tagLabel, TAG_TREE } from '@/lib/tags';
 import { highlightBlocks } from '@/lib/highlight';
 import { tickerNews, type NewsItem } from '@/lib/news';
 import { processBlocks } from '@/lib/html';
@@ -23,11 +23,12 @@ import { chartsHeadline } from '@/lib/radix/headline';
 import { articleLd, cardUrl, citationsFromReferences, collectionLd, describe, documentTitle, faqPageLd, placedTitle, questionPairs } from 'wiki-formant/metadata';
 import { STATIC_PAGES } from '@/lib/static-pages';
 import { prisma } from '@/lib/prisma/client';
-import { PageView, HomepageView, CategoryView, HistoryView, type RelatedPages } from './PageContent';
+import { PageView, HomepageView, CategoryView, type RelatedPages } from './PageContent';
 import { PageSkeleton } from '@/components/AuthRequired';
 import dynamic from 'next/dynamic';
 
 const IdeasView = dynamic(() => import('./IdeasView'), { loading: () => <PageSkeleton /> });
+const HistoryView = dynamic(() => import('@/components/HistoryView'), { loading: () => <PageSkeleton /> });
 const SearchView = dynamic(() => import('@/components/SearchView'), { loading: () => <PageSkeleton /> });
 const MaintenanceView = dynamic(() => import('@/components/MaintenanceView'), { loading: () => <PageSkeleton /> });
 const SiteStats = dynamic(() => import('@/components/SiteStats'), { loading: () => <PageSkeleton /> });
@@ -373,8 +374,6 @@ function categoryLd(name: string, url: string, items: ({ title: string; tagPath:
   });
 }
 
-const VALID_SORTS = new Set<string>(['title', 'recent']);
-
 // Read the clock once, here on the server, and hand it to the views: as a prop
 // where a view needs it to decide something (the freshness banner), and through
 // `NowProvider` to everything that renders a relative time. Read inside a 'use
@@ -441,7 +440,6 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     // branch, so this is where the query string is read. See the note at the
     // top of the render.
     const query = await searchParams;
-    const sortParam = str(query.sort);
 
     // `?new` is New Page: the editor for a page in this category, slug from its title.
     if (query.new !== undefined && await getSession()) {
@@ -450,12 +448,12 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
 
     if (isWithin(parsed.tagPath, 'ideas')) {
       const defaultSort = getSortOrder(tagSegments);
-      const ideasSort = (sortParam && VALID_SORTS.has(sortParam) ? sortParam : defaultSort) as SortOrder;
+      const sort = categorySort(query, defaultSort);
       const pages = await getIdeasPages(parsed.tagPath);
       return (
         <>
           <JsonLd data={categoryLd(categoryName, categoryUrl, pages, tag?.description)} />
-          <Suspense fallback={<PageSkeleton />}><IdeasView tagPath={tagSegments} pages={pages} sort={ideasSort} /></Suspense>
+          <Suspense fallback={<PageSkeleton />}><IdeasView tagPath={tagSegments} pages={pages} sort={sort} sorts={sortControls(taxonomy, parsed.tagPath, sort, defaultSort)} /></Suspense>
         </>
       );
     }
@@ -463,7 +461,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     // each subcategory holds, so a container does not flatten its subtree into
     // a second grid beneath them. Count, sort, facets, letter and cards are
     // `wiki-formant/category`, the view miow's wikis draw too.
-    const { sections: subcategories, all, sortable, sortHref, ...listing } = await categoryView(
+    const { sections: subcategories, listing } = await categoryView(
       { tree: TAG_TREE, taxonomy, pages: { list: (t, { sort, limit }) => getCategoryPages(t, sort, limit), subtree: getSubtreeRefs } },
       parsed.tagPath, query,
     );

@@ -24,13 +24,12 @@ interface BreadcrumbsProps {
   leafTitle?: string;
   /** A trailing mode crumb — Edit, History, Create. Not a destination. */
   suffix?: string;
-  /** Right of the trail: `PageActions`. */
+  /** Right of the trail. */
   actions?: ReactNode;
 }
 
 export function Breadcrumbs({ path, leafTitle, suffix, actions }: BreadcrumbsProps) {
   const items = [
-    { label: 'Home', href: '/' },
     ...path.map((segment, i) => {
       const segments = path.slice(0, i + 1);
       const isLeaf = i === path.length - 1;

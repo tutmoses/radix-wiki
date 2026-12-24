@@ -385,7 +385,6 @@
   .badge-success { border: 1px solid color-mix(in oklab, var(--color-success) 25%, transparent); background-color: color-mix(in oklab, var(--color-success) 12%, transparent); color: var(--color-success); }
   .badge-warning { border: 1px solid color-mix(in oklab, var(--color-warning) 25%, transparent); background-color: color-mix(in oklab, var(--color-warning) 12%, transparent); color: var(--color-warning); }
   .badge-danger { border: 1px solid color-mix(in oklab, var(--color-danger) 25%, transparent); background-color: var(--color-danger-muted); color: var(--color-danger); }
-  .badge-sm { padding-block: 0; font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
   .badge-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
   /* ===== SKELETON / LOADING ===== */
@@ -403,15 +402,11 @@
   /* Its type and inks are the `--crumb-*` tokens in `:root`. */
   .breadcrumb-link { color: var(--color-text-muted); text-transform: capitalize; text-decoration-line: none; &:hover { color: var(--color-accent); } }
   .breadcrumb-current { color: var(--color-text); text-transform: capitalize; }
-  /* Edit, History and the page tools, right of the trail on its first line: a
-     long trail wraps within itself rather than pushing them onto a line of
-     their own. A <nav>, so a banner's overlay draws it the way it draws the
-     trail beside it. */
+  /* Edit, right of the trail on its first line: a long trail wraps within
+     itself rather than pushing it onto a line of its own. */
   .breadcrumbs-row { flex-wrap: nowrap; align-items: flex-start; }
-  .page-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; font-size: var(--text-small); }
-  /* An icon each, named by its label; over a banner the text's shadow does not
-     reach an SVG, so the icon casts its own. */
-  .page-action { display: inline-flex; border-radius: var(--radius); padding: 0.25rem; color: var(--color-text-muted); &:hover { background-color: var(--color-surface-2); color: var(--color-accent); } .page-banner__body & svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6)); } }
+  /* Over a banner the text's shadow does not reach an SVG, so the icon casts its own. */
+  .page-action { display: inline-flex; flex-shrink: 0; border-radius: var(--radius); padding: 0.25rem; color: var(--color-text-muted); &:hover { background-color: var(--color-surface-2); color: var(--color-accent); } .page-banner__body & svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.6)); } }
 
     .link-muted { color: var(--color-text-muted); &:hover { color: var(--color-text); } }
 
@@ -531,53 +526,9 @@
   .subscribe-label { color: var(--color-text-muted); }
   .subscribe-link { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 9999px; border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 0.25rem 0.625rem; transition: var(--transition-colors); &:hover { border-color: var(--color-accent); color: var(--color-accent); } }
 
-  /* ===== CATEGORY RESULTS BAR ===== */
-  .results-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border-bottom: 1px solid; border-color: var(--color-border-muted); padding-bottom: 0.75rem; }
-    .filter-toggle { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: var(--radius-md); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 0.375rem 0.625rem; font-size: var(--text-small); color: var(--color-text-muted); transition: var(--transition-colors); &:hover { border-color: var(--color-accent); color: var(--color-text); } @media (width >= 48rem) { display: none; } }
-  .filter-toggle-active { border-color: var(--color-accent); color: var(--color-text); }
-
-  /* ===== CATEGORY RAIL (facets + A–Z index) =====
-     Mirrors the article infobox: same column, same sticky behaviour, so the axis
-     an article links out on is the axis the category is browsed by. Collapsed
-     behind one button below `md`, where a rail would just be the old wall of
-     chips again. */
-  .category-with-rail {
-    display: flex; flex-direction: column; gap: 1.5rem;
-
-    @media (min-width: 768px) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 15rem;
-      grid-template-areas: "content rail";
-      > * { min-width: 0; }
-      > .category-results { grid-area: content; }
-      > .category-rail { grid-area: rail; order: 0; }
-    }
-  }
-
-  .category-rail {
-    display: none; flex-direction: column; gap: 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--color-border-muted); background-color: var(--color-surface-1); padding: 1rem;
-    order: -1; /* Opened on a phone it belongs above the grid, not below it. */
-
-    /* Sticky and scrolling with the infobox — see the shared rail rule below. */
-    @media (min-width: 768px) { display: flex; }
-  }
-  .category-rail-open { display: flex; }
-
-  /* The rail takes 15rem off the grid, so the card columns step up one breakpoint
-     later than they do on a full-width category. */
+  /* licensed: the filter rail takes 15rem off a category's grid, so the card columns step up one
+     breakpoint later than they do on a full-width category. */
   .category-with-rail .category-grid { grid-template-columns: repeat(1, minmax(0, 1fr)); @media (width >= 64rem) { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (width >= 96rem) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-
-  .facet-group { display: flex; flex-direction: column; gap: 0.125rem; }
-  .facet-group-label { margin-bottom: 0.25rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: var(--font-weight-medium); letter-spacing: var(--tracking-wide); color: var(--color-text-muted); text-transform: uppercase; }
-  .facet-option { margin-inline: -0.375rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; border-radius: var(--radius); padding: 0.25rem 0.375rem; font-size: var(--text-small); color: var(--color-text-muted); text-decoration-line: none; transition: var(--transition-colors); &:hover { background-color: var(--color-surface-2); color: var(--color-text); } }
-  .facet-option-active { background-color: var(--color-accent-muted); font-weight: var(--font-weight-medium); color: var(--color-text); }
-  .facet-option-count { font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-variant-numeric: tabular-nums; opacity: 0.7; }
-  /* The Index row: its label on a line of its own, the letters wrapping under it. */
-  .alpha-index { display: flex; flex-wrap: wrap; column-gap: 0.5rem; row-gap: 0.25rem; font-size: var(--text-small); }
-  .alpha-index > .facet-group-label { margin-bottom: 0.125rem; flex-basis: 100%; }
-  .alpha-letter { color: var(--color-text-muted); text-decoration-line: none; transition: var(--transition-colors); &:hover { color: var(--color-accent); } }
-  .alpha-letter-active { font-weight: var(--font-weight-semibold); color: var(--color-accent); }
-
 
   /* ===== STATS (/stats) =====
      The layout, the bars' shape and the muted names are wiki-formant/base.css; the figures' type is the `--figure-*` tokens in `:root`. */
@@ -632,10 +583,8 @@
 
   /* ===== TOGGLE OPTIONS (gap/align pickers) ===== */
   .toggle-group { display: flex; align-items: center; gap: 1rem; border-radius: var(--radius-lg); background-color: var(--color-surface-2); padding: 0.75rem; }
-  .toggle-group-sm { display: flex; align-items: center; gap: 0.25rem; border-radius: var(--radius-md); background-color: var(--color-surface-2); padding: 0.25rem; }
   .toggle-option { border-radius: var(--radius-md); border: 1px solid var(--color-border); padding: 0.25rem 0.75rem; text-transform: capitalize; &:hover { background-color: var(--color-surface-2); } }
   .toggle-option-active { &, &:hover { border-color: var(--color-accent); background-color: var(--color-accent); color: var(--color-surface-0); } }
-  .toggle-option-sm { cursor: pointer; border-radius: var(--radius); padding: 0.375rem; color: var(--color-text-muted); transition: var(--transition-colors); &:hover { color: var(--color-text); } }
 
   /* The editor's code block language selector is base.css's `.code-block-*`, on the `--ui-*` and `--code-*` tokens. */
 
@@ -711,18 +660,6 @@
     &::-moz-progress-bar { background: var(--color-success); }
   }
 
-  /* ===== HISTORY / DIFF ===== */
-  /* A phone shows three of the table's columns, on a narrower gutter. */
-  .history-row { border-top: 1px solid var(--color-border-muted); &:hover { background-color: color-mix(in oklab, var(--color-surface-1) 50%, transparent); } }
-  .history-cell { padding: 0.5rem; @media (width >= 40rem) { padding-inline: 0.75rem; } }
-  .history-col-version { width: 5rem; @media (width >= 40rem) { width: 6rem; } }
-  .history-col-date { width: 7rem; @media (width >= 40rem) { width: 9rem; } }
-  .restore-btn { display: flex; align-items: center; gap: 0.25rem; color: var(--color-accent); &:hover { color: var(--color-accent-hover); } &:disabled { opacity: 0.5; } }
-  /* RevisionChanges (wiki-formant/react-server): the list resets in base.css,
-     the colours are these. */
-  .revision-changes-panel { border-top: 1px solid; border-color: var(--color-border-muted); background-color: var(--color-surface-0); padding: 0.75rem; font-size: var(--text-xs); line-height: var(--text-xs--line-height); }
-  .revision-change[data-action='modified'] .revision-change-action { color: var(--color-warning); }
-
   /* Infobox sidebar */
   .infobox-heading { margin-top: 0; border-bottom-width: 0; border-bottom-style: solid; font-size: var(--text-small); font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-wide); color: var(--color-text-muted); text-transform: uppercase; }
 
@@ -753,7 +690,7 @@
   }
   @media (min-width: 768px) {
     /* licensed: an infobox outside `.page-with-infobox` (the token page's) sticks as the category rail does; base.css sticks only the one beside prose. */
-    :is(.infobox, .category-rail):not(.page-with-infobox > *) {
+    .infobox:not(.page-with-infobox > *) {
       position: sticky;
       top: calc(var(--rail-top) + 1.5rem);
       align-self: start;

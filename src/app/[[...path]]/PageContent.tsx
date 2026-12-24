@@ -2,36 +2,34 @@
 
 'use client';
 
-import { useState, useMemo, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, type ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
-import { ArrowRight, Plus, ArrowDownAZ, RefreshCw, Rss, SlidersHorizontal } from 'lucide-react';
+import { Pencil, Plus, Rss } from 'lucide-react';
 import { BlockRenderer, findInfobox, infoboxHasContent, InfoboxSidebar, PageCard, pageCover } from '@/components/BlockRenderer';
 import { UserAvatar } from '@/components/UserAvatar';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
-import { PageActions } from '@/components/PageActions';
 import { NewsTicker } from '@/components/NewsTicker';
 import { AuthRequired } from '@/components/AuthRequired';
 import { ClaimRoles } from './ClaimRoles';
 import { CardProgress, isOverdue } from '@/components/CardProgress';
 import { checklistProgress } from '@/lib/checklist';
 import { Button } from '@/components/ui';
-import { useAuth, useStore } from '@/hooks';
-import { bannerPalette, categoryLabel, cn, pagePath } from '@/lib/utils';
+import { useAuth } from '@/hooks';
+import { bannerPalette, categoryLabel, pageBase, pagePath } from '@/lib/utils';
 import { PageBanner } from 'wiki-formant/banner';
 import { seeAlsoHeading, slugifyHeading } from 'wiki-formant/headings';
 import { SITE_NAME, SITE_URL } from '@/lib/site';
 import { AGO, useNow } from '@/lib/now';
-import { findTagByPath, isWithin, type SortOrder } from '@/lib/tags';
-import type { FacetFilters, SharedFacet } from '@/lib/taxonomy';
+import { findTagByPath, isWithin } from '@/lib/tags';
+import type { SharedFacet } from '@/lib/taxonomy';
 import { freshnessBanner, relativeTime } from 'wiki-formant/freshness';
-import { ArticleMeta, FacetBar, FacetSummary, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
+import { ArticleMeta, CategoryListing, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
 import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
-import type { categoryView, CategorySection } from 'wiki-formant/category';
+import type { CategorySection, Listing } from 'wiki-formant/category';
 import { defaultHref } from 'wiki-formant/taxonomy';
 import type { WikiPage } from '@/types';
 
@@ -40,20 +38,12 @@ const LazyPageEditor = dynamic(() => import('./PageEditor'), {
   loading: () => <div className="h-64 skeleton" />,
 });
 
-const HistoryView = dynamic(() => import('@/components/HistoryView'), {
-  ssr: false,
-  loading: () => <div className="h-64 skeleton" />,
-});
-
-export { HistoryView };
-
 // An Ideas card's replies, read in the browser: the card itself stays cached.
 const Discussion = dynamic(() => import('@/components/Discussion').then(m => m.Discussion), { ssr: false, loading: () => <div className="h-32 skeleton" /> });
 
 // ========== PAGE META (foot line) ==========
-// The page's provenance line. The revision count is text: the History link
-// beside the breadcrumb is the way in. Its own component, so the clock it reads
-// re-renders this line and not the article.
+// The page's provenance line, its revision count the way into its history. Its
+// own component, so the clock it reads re-renders this line and not the article.
 function PageMeta({ page }: { page: WikiPage }) {
   const now = useNow();
   return (
@@ -61,6 +51,8 @@ function PageMeta({ page }: { page: WikiPage }) {
       updatedLabel={`Last updated ${relativeTime(page.updatedAt, now, AGO)}`}
       version={page.version}
       revisions={page.revisionCount ?? 0}
+      historyHref={`${pageBase(page.tagPath, page.slug)}/history`}
+      link={Link}
       verified={page.lastVerifiedAt}
       cite={{ publisher: SITE_NAME, title: page.title, date: page.updatedAt, url: `${SITE_URL}${pagePath(page.tagPath, page.slug)}` }}
     >
@@ -72,6 +64,12 @@ function PageMeta({ page }: { page: WikiPage }) {
       )}
     </ArticleMeta>
   );
+}
+
+/** Edit, beside a page's trail, for whoever is signed in. */
+function EditLink({ href }: { href: string }) {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated && <Link href={href} prefetch={false} className="page-action" aria-label="Edit" title="Edit"><Pencil size={16} aria-hidden /></Link>;
 }
 
 // ========== BANNER ==========
@@ -87,24 +85,6 @@ export function Banner({ src, title, href = '/', actions, children }: { src?: st
       {children && <div className="banner-overlay-left">{children}</div>}
       {actions}
     </PageBanner>
-  );
-}
-
-// ========== SORT TOGGLE ==========
-const SORT_OPTIONS: { value: SortOrder; label: string; icon: typeof ArrowDownAZ }[] = [
-  { value: 'title', label: 'A–Z', icon: ArrowDownAZ },
-  { value: 'recent', label: 'Recent', icon: RefreshCw },
-];
-
-export function SortToggle({ sort, tagPath, filters = {}, letter }: { sort: SortOrder; tagPath: string; filters?: FacetFilters; letter?: string | undefined }) {
-  const router = useRouter();
-  return (
-    <div className="toggle-group-sm">
-      {SORT_OPTIONS.map(o => (
-        <button key={o.value} className={cn('toggle-option-sm', sort === o.value && 'bg-accent text-text-inverted')}
-          onClick={() => router.push(defaultHref(tagPath, { sort: o.value, filters, ...(letter && { letter }) }))} title={o.label}><o.icon size={14} /></button>
-      ))}
-    </div>
   );
 }
 
@@ -151,41 +131,11 @@ function CategoryHero({ description, mainArticle }: { description: string | unde
   );
 }
 
-// ========== CATEGORY RESULTS BAR ==========
-/** What `categoryView` answers about a category's pages, less what stays on the server: the unnarrowed set and the link builder. */
-type Listing = Omit<Awaited<ReturnType<typeof categoryView<WikiPage>>>, 'all' | 'sections' | 'sortable' | 'sortHref'>;
-
-/**
- * One line above the grid: how much of the category you are looking at, and the
- * two controls that change it. The sentence and its Clear link are
- * `wiki-formant/react-server`'s, shared with the other wikis.
- */
-function ResultsBar({ name, tagPath, listing: { total, pages, sort, filters, letter, clearHref }, hasRail, filtersOpen, onToggleFilters }: {
-  name: string; tagPath: string; listing: Listing; hasRail: boolean; filtersOpen: boolean; onToggleFilters: () => void;
-}) {
-  const narrowed = Object.keys(filters).length + (letter ? 1 : 0);
-  return (
-    <div className="results-bar">
-      <FacetSummary shown={pages.length} total={total} name={name} link={Link} {...(clearHref && { clearHref })} />
-      <div className="row">
-        {hasRail && (
-          <button type="button" className={cn('filter-toggle', narrowed > 0 && 'filter-toggle-active')} onClick={onToggleFilters} aria-expanded={filtersOpen}>
-            <SlidersHorizontal size={14} />Filters{narrowed > 0 && ` · ${narrowed}`}
-          </button>
-        )}
-        {total > 1 && <SortToggle sort={sort} tagPath={tagPath} filters={filters} letter={letter} />}
-      </div>
-    </div>
-  );
-}
-
 /** What an edit URL opened without a session says. */
 const EDIT_AUTH = { title: 'Connect your wallet to edit', reason: 'Editing needs a connected Radix wallet holding the $XRD minimum for this page.' };
 
 // ========== HOMEPAGE VIEW ==========
 export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?: NewsItem[] }) {
-  const { isAuthenticated } = useAuth();
-  const connect = useStore(s => s.connect);
   const content = page?.content ?? [];
   // The homepage's h1 is for screen readers only, so its "On this page" opens on
   // the prose's sections rather than the title.
@@ -197,10 +147,8 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
   const mainContent = (
     <>
       <BlockRenderer content={mainBlocks} />
-      <div className="row-lg justify-center flex-wrap">
-        {!isAuthenticated && <Button size="lg" variant="primary" onClick={connect}>Connect Radix Wallet<ArrowRight size={18} /></Button>}
-        <Link href="/contents"><Button variant="secondary" size="lg">Browse Content</Button></Link>
-      </div>
+      <div className="row justify-center"><Link href="/contents"><Button variant="secondary" size="lg">Browse Content</Button></Link></div>
+      {page && <PageMeta page={page} />}
     </>
   );
 
@@ -208,7 +156,7 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
     <div className="stack">
       <RailHeadings headings={headings} />
       <Banner src={page?.bannerImage ?? null} title="Homepage">
-        <PageActions className="justify-end" {...(isAuthenticated && { editHref: '/edit' })} historyHref="/history" />
+        <div className="row justify-end"><EditLink href="/edit" /></div>
         <h1 className="sr-only">Radix ($XRD) – The Radix DLT Crypto Wiki</h1>
       </Banner>
       <NewsTicker items={news} />
@@ -224,7 +172,6 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
   );
 }
 
-// ========== CATEGORY LISTING ==========
 /**
  * `noun` names what the category holds – a board of ideas creates an Idea, not a Page.
  * Straight to the editor: the slug comes from the title there, in the one field that
@@ -236,60 +183,9 @@ export function NewPageControl({ tagPath, noun = 'Page' }: { tagPath: string; no
   return <Link href={`/${tagPath}?new`} prefetch={false}><Button size="sm"><Plus size={16} />New {noun}</Button></Link>;
 }
 
-/** The pages in a category: count bar, grid, filter rail. Stands alone, or runs under the category's hub article. */
-function CategoryListing({ name, tagPath, listing, heading }: {
-  /** The category's name, as the results bar says it. */
-  name: string; tagPath: string; listing: Listing; heading: ReactNode;
-}) {
-  const { pages, facets, letters } = listing;
-  const [showFilters, setShowFilters] = useState(false);
-  const hasRail = facets.length > 0 || letters.length > 0;
-
-  return (
-    <div className="stack">
-      {heading}
-      {/* The results bar says what the listing holds but is not a heading, which
-          left every card title an h3 under whatever h2 the prose above happened
-          to end on — on /ecosystem, 140 projects nested under "How a status is
-          decided". Named for screen readers and outline parsers only; the bar
-          below already says it on screen. */}
-      <h2 className="sr-only">{name}</h2>
-      <ResultsBar name={name} tagPath={tagPath} listing={listing} hasRail={hasRail} filtersOpen={showFilters} onToggleFilters={() => setShowFilters(v => !v)} />
-      <div className={cn(hasRail && 'category-with-rail')}>
-        <div className="category-results">
-          {/* Nothing to list is said once, by the results bar: "No pages match
-              these filters" with its Clear link, or "This section has no pages yet". */}
-          {pages.length > 0 && (
-            <div className="category-grid">
-              {pages.map(p => <PageCard key={p.id} page={p} listed />)}
-            </div>
-          )}
-        </div>
-        {/* The same links an article's infobox already carries — `Status:`,
-            `Category:` — for the whole set, in the same column of the page. As
-            rows of pills above the grid they were ~50 tap targets before the
-            first card; as a rail the grid starts at the top. Below `md` it is
-            collapsed behind one button, so a phone gets the pages first. The
-            index leads: two lines against the facets' twenty, and the one
-            control a 142-page category is for. */}
-        <FacetBar
-          link={Link} facets={facets} letters={letters}
-          alphaLabel="Index" alphaFirst letterCounts="title" label="Filter this category"
-          classNames={{
-            root: cn('category-rail', showFilters && 'category-rail-open'),
-            row: 'facet-group', label: 'facet-group-label', text: 'truncate', count: 'facet-option-count',
-            control: 'facet-option', controlActive: 'facet-option facet-option-active',
-            letterRow: 'alpha-index', letterControl: 'alpha-letter', letterControlActive: 'alpha-letter alpha-letter-active',
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
 // ========== CATEGORY VIEW ==========
 export function CategoryView({ tagPath, listing: found, subcategories, mainArticle, hub, news, nowMs }: {
-  tagPath: string[]; listing: Listing;
+  tagPath: string[]; listing: Listing<WikiPage>;
   subcategories: CategorySection[]; mainArticle: PageRef | null; hub: WikiPage | null;
   /** The ticker under the hub's banner. */
   news: NewsItem[];
@@ -308,10 +204,16 @@ export function CategoryView({ tagPath, listing: found, subcategories, mainArtic
   // A category with no pages of its own and no subcategories still needs to
   // say so, and to offer the create control.
   const listing = (found.total > 0 || (!hub && subcategories.length === 0)) && (
-    <CategoryListing
-      name={categoryLabel(tag?.name ?? '') || tagPath.at(-1) || 'this section'} tagPath={pathStr}
-      listing={found} heading={hub && hubControls}
-    />
+    <div className="stack">
+      {hub && hubControls}
+      <CategoryListing listing={found} name={categoryLabel(tag?.name ?? '') || tagPath.at(-1) || 'this section'} link={Link}>
+        {found.pages.length > 0 && (
+          <div className="category-grid">
+            {found.pages.map(p => <PageCard key={p.id} page={p} listed />)}
+          </div>
+        )}
+      </CategoryListing>
+    </div>
   );
   const sections = subcategories.length > 0 && (
     <section className="stack-sm" aria-label="Sections">
@@ -362,7 +264,6 @@ export type RelatedPages = { pages: RelatedPage[]; sharedFacet: SharedFacet | nu
 
 // ========== PAGE VIEW (Read-only) ==========
 function PageViewContent({ page, related, series, news, sections, listing, nowMs }: { page: WikiPage; related: RelatedPages; series: PageRef | null; news: NewsItem[]; sections?: ReactNode; listing?: ReactNode; nowMs: number }) {
-  const { isAuthenticated } = useAuth();
   const blocks = page.content ?? [];
   const infobox = findInfobox(blocks);
   const showInfobox = infoboxHasContent(infobox, page.metadata, page.tagPath);
@@ -420,7 +321,7 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
       <Banner src={page.bannerImage} title={page.title} href={viewPath}>
         <Breadcrumbs
           path={[...page.tagPath.split('/'), page.slug].filter(Boolean)} leafTitle={page.title}
-          actions={<PageActions {...(isAuthenticated && { editHref: `${viewPath}/edit` })} historyHref={`${viewPath}/history`} page={page} />}
+          actions={<EditLink href={`${viewPath}/edit`} />}
         />
         <h1 id={slugifyHeading(page.title)} className="m-0!">{page.title}</h1>
       </Banner>

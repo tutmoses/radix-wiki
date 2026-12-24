@@ -43,7 +43,7 @@ export default async function tour({ director }) {
     await s.visit("/ecosystem", { ready: ".category-rail", at: ".results-bar", caption: ["② Find", "A category lists its pages. This one holds the projects built on Radix."] });
     await s.wait(2000);
     await s.caption("② Find", "Filter them by status, kind or first letter.");
-    await s.follow('.category-rail a:has-text("Finance") >> nth=0', ".facet-option-active", { at: ".results-bar", keep: true });
+    await s.follow('.category-rail a:has-text("Finance") >> nth=0', ".facet-option[aria-current]", { at: ".results-bar", keep: true });
     await s.wait(1900);
 
     // ③ Charts
@@ -61,7 +61,7 @@ export default async function tour({ director }) {
     await s.wait(2400);
 
     // ⑤ Edit
-    await s.visit(HISTORY, { ready: ".history-row", caption: ["⑤ Edit", "With a Radix Wallet you can edit articles too. Every version is kept."] });
+    await s.visit(HISTORY, { ready: ".revision", caption: ["⑤ Edit", "With a Radix Wallet you can edit articles too. Every version is kept."] });
     await s.wait(1400);
     await s.scrollTo(0.4, 1800);
     await s.wait(1200);

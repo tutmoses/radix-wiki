@@ -13,9 +13,10 @@ import { slugifyHeading } from 'wiki-formant/headings';
 import { AGO, useNow } from '@/lib/now';
 import { formatDay, relativeTime } from 'wiki-formant/freshness';
 import { boardColumns, findTagByPath, getMetadataKeys, type SortOrder } from '@/lib/tags';
-import { NewPageControl, SortToggle } from './PageContent';
+import { NewPageControl } from './PageContent';
 import type { PageMetadata, IdeasPage } from '@/types';
-import { EmptyState } from 'wiki-formant/react-server';
+import { EmptyState, SortLinks } from 'wiki-formant/react-server';
+import type { SortControl } from 'wiki-formant/category';
 import { readAssignee } from '@/lib/assignee';
 import { CardProgress, isOverdue } from '@/components/CardProgress';
 
@@ -150,7 +151,7 @@ function sortPages(pages: IdeasPage[], sort: SortOrder): IdeasPage[] {
   });
 }
 
-export default function IdeasView({ tagPath, pages, sort }: { tagPath: string[]; pages: IdeasPage[]; sort: SortOrder }) {
+export default function IdeasView({ tagPath, pages, sort, sorts }: { tagPath: string[]; pages: IdeasPage[]; sort: SortOrder; sorts: SortControl[] }) {
   const pathStr = tagPath.join('/');
   const tag = findTagByPath(tagPath);
   const [view, setView] = useState<'list' | 'board'>('board');
@@ -198,7 +199,7 @@ export default function IdeasView({ tagPath, pages, sort }: { tagPath: string[];
             below already say it on screen. */}
         <h2 className="sr-only">Ideas</h2>
         <div className="row">
-          <SortToggle sort={sort} tagPath={pathStr} />
+          <SortLinks sorts={sorts} link={Link} />
           <button className={cn('icon-btn', view === 'list' && 'text-accent')} onClick={() => setView('list')} title="List view"><List size={18} /></button>
           <button className={cn('icon-btn', view === 'board' && 'text-accent')} onClick={() => setView('board')} title="Board view"><LayoutGrid size={18} /></button>
           <NewPageControl tagPath={pathStr} noun="Idea" />

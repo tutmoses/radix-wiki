@@ -61,11 +61,10 @@ export const site = defineSite({
       url: `${SITE_URL}/api/wiki`,
     },
   },
-  // What nothing else on the page links to: Home, Contents and Charts are the rail's.
+  // What nothing else on the page links to: Home, Contents, Charts and Policy are the rail's.
   footer: {
     links: [
       { href: '/about', label: 'About' },
-      { href: '/policy', label: 'Policy' },
       { href: '/llms.txt', label: 'llms.txt' },
       { href: '/terms', label: 'Terms' },
       { href: '/privacy', label: 'Privacy' },
