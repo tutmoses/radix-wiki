@@ -6,7 +6,7 @@ import { useCallback, useRef, memo, useMemo, useState, type ReactNode } from 're
 import Link from 'next/link';
 import Image from 'next/image';
 import { Clock, FileText, Copy, Check, AlertTriangle, Megaphone, CalendarClock, type LucideIcon } from 'lucide-react';
-import { bannerPalette, pagePath, tipAddress } from '@/lib/utils';
+import { bannerPalette, cn, pagePath, tipAddress } from '@/lib/utils';
 import { CardBanner, Covered, type CoverFn } from 'wiki-formant/banner';
 import { AGO, useNow } from '@/lib/now';
 import { formatDay, relativeTime } from 'wiki-formant/freshness';
@@ -118,18 +118,17 @@ function AssetPriceBlockView({ block }: { block: AssetPriceBlock }) {
   );
   if (!block.resourceAddress) return <p className="text-text-muted">No resource address configured</p>;
   if (status === 'failed') return <p className="text-error text-small">The price could not be read: {error}</p>;
-  if (status !== 'loaded') return <div className="surface p-4 animate-pulse"><div className="skeleton-line-lg w-32 bg-surface-2" /></div>;
-  if (data.price.kind !== 'priced') return <p className="text-text-muted text-small">Not traded on OciSwap</p>;
-  const displayName = data.symbol || data.name || block.resourceAddress.slice(0, 20) + '...';
-  const priceStr = formatPriceSubscript(data.price.usd);
+  if (status === 'loaded' && data.price.kind !== 'priced') return <p className="text-text-muted text-small">Not traded on OciSwap</p>;
+  // Until the price is read the box draws itself without it, so nothing under it moves when it lands.
+  const read = status === 'loaded' && data.price.kind === 'priced' ? { ...data.price, name: data.symbol || data.name || block.resourceAddress.slice(0, 20) + '...' } : null;
   return (
-    <div className="stack-sm">
+    <div className="stack-sm" aria-busy={!read}>
       <div className="asset-price">
         <div className="stack-xs">
-          <span className="text-small text-text-muted">${displayName}</span>
-          <span className="text-h3 font-semibold">${priceStr}</span>
+          <span className={cn('text-small text-text-muted', !read && 'skeleton w-12')}>{read ? `$${read.name}` : '\u00a0'}</span>
+          <span className={cn('text-h3 font-semibold', !read && 'skeleton w-24')}>{read ? <>${formatPriceSubscript(read.usd)}</> : '\u00a0'}</span>
         </div>
-        {block.showChange && data.price.change24h !== undefined && <Change percent={data.price.change24h} digits={2} />}
+        {block.showChange && read?.change24h !== undefined && <Change percent={read.change24h} digits={2} />}
       </div>
       {block.showChart && <TokenChart resourceAddress={block.resourceAddress!} defaultTimeframe={block.chartTimeframe || '30d'} />}
       <Link href={`/charts/tokens/${block.resourceAddress}`} className="charts-section-link">View full chart →</Link>

@@ -56,7 +56,7 @@ const COLUMNS: Column<TokenRow>[] = [
 export function TokensTable({ tokens, limit }: { tokens: TokenRow[] | null; limit?: number }) {
   return (
     <DataTable
-      rows={tokens ?? []} columns={COLUMNS} defaultKey="volume24h" rowKey={t => t.address} limit={limit}
+      rows={tokens ?? []} columns={COLUMNS} defaultKey="volume24h" rowKey={t => t.address} rowHref={t => `/charts/tokens/${t.address}`} limit={limit}
       empty={tokens ? 'No token traded on OciSwap in the last 24 hours.' : 'OciSwap did not answer, so there are no prices to show. Try again in a minute.'}
     />
   );

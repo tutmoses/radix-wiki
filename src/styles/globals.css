@@ -718,7 +718,7 @@
      breakable anywhere, a name's narrowest is its `min-width`, and since every
      other cell holds its line, the name's column is the one that yields. */
   .data-table-name { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; min-width: 6ch; word-break: break-all; white-space: normal; }
-  .data-table-row { transition: var(--transition-colors); &:hover { background-color: color-mix(in oklab, var(--color-surface-1) 40%, transparent); } }
+  .data-table-row--link { cursor: pointer; transition: var(--transition-colors); &:hover { background-color: var(--color-surface-2); } }
   .data-table-row:target { background-color: var(--color-surface-2); }
   .data-table-row:last-child .data-table-td { border-bottom-width: 0; border-bottom-style: solid; }
 
