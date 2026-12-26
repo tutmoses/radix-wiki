@@ -1,44 +1,31 @@
 // src/lib/static-pages.ts — the non-article routes, declared once.
 //
-// `parsePath` names each of these with a type; this table is what that type
-// means everywhere else — the route's metadata, its sitemap row, and the Live
-// Data list in llms.txt. It imports nothing, so `scripts/check-links.ts` reads
-// the same table.
+// `parsePath` names each of `STATIC_PAGES` with a type, and the catch-all reads
+// its metadata here; `CHARTS_PAGES` is the /charts route's own table, which the
+// sitemap and the Live Data list in llms.txt read too. It imports nothing, so
+// `scripts/check-links.ts` reads the same tables.
 
 interface StaticPage {
-  /** Path under the site root — the homepage's is ''. Spelled out because the type doesn't: charts-validators lives at /charts/validators. */
+  /** Path under the site root — the homepage's is ''. */
   path: string;
   title: string;
   description: string;
-  /** Thin or query-dependent: noindex, and no social card for a URL that shouldn't be shared. */
-  noindex?: boolean;
-  /** A sitemap row, for the routes that get one. */
-  changeFrequency?: 'daily' | 'monthly';
-  priority?: number;
-  /** Bypasses the "%s | RADIX Wiki" title template. */
-  absoluteTitle?: boolean;
 }
 
-/** Declaration order is the sitemap's order. */
+/** The catch-all's own pages. All but the homepage are thin or query-dependent, so noindex. */
 export const STATIC_PAGES: Record<string, StaticPage> = {
   // The title names the wiki first; the "what is Radix" query is answered by the
   // description and the page's own "What is Radix?" section. Retitled to lead with
   // that question on 12 October 2026, the homepage fell from about 2 to 11-21 for
   // "radix wiki" in Search Console within a day and gained nothing for "what is radix".
-  homepage: { path: '', title: 'Radix Wiki: $XRD, Scrypto & the Radix DLT Crypto Ecosystem', description: 'Radix is a layer-1 protocol built for DeFi, founded by Dan Hughes and running on Cerberus consensus. The community wiki for $XRD, Scrypto and the Radix Engine.', absoluteTitle: true },
-  charts: { path: 'charts', title: 'Charts', description: 'Live Radix network charts: daily activity since Babylon, the $XRD price, staking and OciSwap trading week by week, top tokens and validators.', changeFrequency: 'daily', priority: 0.7 },
-  'charts-validators': { path: 'charts/validators', title: 'Validators', description: 'Every Radix validator with its stake, fee, pending fee changes, 7-day uptime and owner stake, and how concentrated staking is.', changeFrequency: 'daily', priority: 0.7 },
-  'charts-tokens': { path: 'charts/tokens', title: 'Tokens', description: 'The Radix tokens traded on OciSwap in the last 24 hours, ranked by volume, with each one\'s price and 24-hour change and a page of its own for supply and holders.', changeFrequency: 'daily', priority: 0.7 },
+  homepage: { path: '', title: 'Radix Wiki: $XRD, Scrypto & the Radix DLT Crypto Ecosystem', description: 'Radix is a layer-1 protocol built for DeFi, founded by Dan Hughes and running on Cerberus consensus. The community wiki for $XRD, Scrypto and the Radix Engine.' },
   // Maintenance is a work queue, hidden the way Wikipedia hides its
   // maintenance categories.
-  search: { path: 'search', title: 'Search', description: 'Search the community-maintained RADIX Wiki.', noindex: true },
-  maintenance: { path: 'maintenance', title: 'Maintenance', description: 'Pages flagged as outdated, orphaned, unsourced, or missing required metadata.', noindex: true },
+  search: { path: 'search', title: 'Search', description: 'Search the community-maintained RADIX Wiki.' },
+  maintenance: { path: 'maintenance', title: 'Maintenance', description: 'Pages flagged as outdated, orphaned, unsourced, or missing required metadata.' },
   // The wiki's own analytics, behind a passkey (`src/lib/admin.ts`).
-  stats: { path: 'stats', title: 'Stats', description: 'Visitors, pages and agent traffic for RADIX Wiki.', noindex: true },
+  stats: { path: 'stats', title: 'Stats', description: 'Visitors, pages and agent traffic for RADIX Wiki.' },
 };
-
-/** Every route with a sitemap row, bar the homepage — its URL is the bare origin. */
-export const SITEMAP_PAGES = Object.values(STATIC_PAGES).filter(p => p.path && p.priority !== undefined);
 
 /**
  * `parsePath`'s dispatch, the other direction: a URL path back to the type that
@@ -47,6 +34,13 @@ export const SITEMAP_PAGES = Object.values(STATIC_PAGES).filter(p => p.path && p
 export const STATIC_PATH_TYPES = new Map(
   Object.entries(STATIC_PAGES).filter(([, p]) => p.path).map(([type, p]) => [p.path, type]),
 );
+
+/** The pages `src/app/charts` serves, bar the token pages, in the sitemap's order. */
+export const CHARTS_PAGES: StaticPage[] = [
+  { path: 'charts', title: 'Charts', description: 'Live Radix network charts: daily activity since Babylon, the $XRD price, staking and OciSwap trading week by week, top tokens and validators.' },
+  { path: 'charts/validators', title: 'Validators', description: 'Every Radix validator with its stake, fee, pending fee changes, 7-day uptime and owner stake, and how concentrated staking is.' },
+  { path: 'charts/tokens', title: 'Tokens', description: 'The Radix tokens traded on OciSwap in the last 24 hours, ranked by volume, with each one\'s price and 24-hour change and a page of its own for supply and holders.' },
+];
 
 /** The article Latest News lives in, served at /news. */
 export const NEWS_PAGE = { tagPath: 'blog', slug: 'latest-news' } as const;
@@ -66,9 +60,3 @@ export const ROOT_ARTICLES = new Map([
   ['news', `${NEWS_PAGE.tagPath}/${NEWS_PAGE.slug}`],
 ]);
 export const ROOT_ADDRESS = new Map([...ROOT_ARTICLES].map(([short, path]) => [path, short]));
-
-/** The /charts routes as llms.txt's Live Data list quotes them. */
-export const CHARTS_PAGES = ['charts', 'charts-validators', 'charts-tokens'].map(key => {
-  const p = STATIC_PAGES[key]!;
-  return { path: p.path, title: p.title, description: p.description };
-});

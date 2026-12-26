@@ -3,7 +3,7 @@
 import type { MetadataRoute } from 'next';
 import { prisma } from '@/lib/prisma/client';
 import { isValidTagPath, TAG_TREE } from '@/lib/tags';
-import { SITEMAP_PAGES } from '@/lib/static-pages';
+import { CHARTS_PAGES } from '@/lib/static-pages';
 import { pageUrl } from '@/lib/utils';
 import { SITE_URL } from '@/lib/site';
 import { treeSitemap } from 'wiki-formant/sitemap';
@@ -36,7 +36,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // The homepage moves when any page does. A lastmod that reads "now" on every
   // fetch is one Google learns to disregard, and it disregards the honest ones
-  // with it — so the static routes below carry none rather than a fake one.
+  // with it — so the chart pages below carry none rather than a fake one.
   const latest = pages[0]?.updatedAt ?? new Date();
 
   // Only pages that can be indexed belong here: Search Console files a text index or
@@ -45,11 +45,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // uncrawled, and each token's article is the page that should rank.
   return [
     { url: SITE_URL, lastModified: latest, changeFrequency: 'daily', priority: 1 },
-    ...SITEMAP_PAGES.map(p => ({
-      url: `${SITE_URL}/${p.path}`,
-      changeFrequency: p.changeFrequency,
-      priority: p.priority,
-    })),
+    ...CHARTS_PAGES.map(p => ({ url: `${SITE_URL}/${p.path}`, changeFrequency: 'daily' as const, priority: 0.7 })),
     // Each category dated by its newest page; a hub article (empty slug) dates
     // its category and takes no row of its own, since its URL is the category's.
     ...treeSitemap(pages.filter(p => p.tagPath && isValidTagPath(p.tagPath.split('/'))), {

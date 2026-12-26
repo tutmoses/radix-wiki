@@ -14,7 +14,7 @@
 
 import { readdirSync } from 'node:fs';
 import { auditLinks, mapLimit, printLinkAudit, probeExternal, unverifiableReason } from 'wiki-formant/link-check';
-import { ROOT_ARTICLES, STATIC_PAGES } from '../src/lib/static-pages.ts';
+import { CHARTS_PAGES, ROOT_ARTICLES, STATIC_PAGES } from '../src/lib/static-pages.ts';
 import { withClient } from './wiki-utils.ts';
 
 const args = process.argv.slice(2);
@@ -28,7 +28,7 @@ const UNVERIFIABLE_EMBED_HOSTS = new Map([
 ]);
 
 /** The app's own routes and the articles served at the root; /AGENTS.md is a rewrite, so no route file names it. */
-const STATIC_PATHS = [...Object.values(STATIC_PAGES).map(p => `/${p.path}`), ...[...ROOT_ARTICLES.keys()].map(p => `/${p}`), '/AGENTS.md'];
+const STATIC_PATHS = [...[...Object.values(STATIC_PAGES), ...CHARTS_PAGES].map(p => `/${p.path}`), ...[...ROOT_ARTICLES.keys()].map(p => `/${p}`), '/AGENTS.md'];
 const CONVENTION_ROUTES: Record<string, string> = { 'sitemap.ts': '/sitemap.xml', 'robots.ts': '/robots.txt', 'manifest.ts': '/manifest.webmanifest' };
 const LINK_ROT_EXEMPT = new Set(['/contents/tech/operations/wiki-maintenance-log']);
 const MAX_STANDARD_BYTES = 500 * 1024;

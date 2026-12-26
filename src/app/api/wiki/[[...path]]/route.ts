@@ -142,8 +142,6 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       return cachedJson(listEnvelope(pages, total, page, pageSize), LISTING);
     }
 
-    if (parsed.type === 'invalid') return errors.notFound('Invalid path');
-
     // The teaching 404: the answer an agent that guessed a `.md` URL gets, with something to retry from.
     const noPage = (where: string) => teachingNotFound(
       `No page at "${where}".`,
@@ -164,9 +162,9 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
       return cachedJson(history, { ...CACHE.short, ...routeTags(pageTag(parsed.tagPath, parsed.slug)) });
     }
 
-    // Only the wiki's own rows answer here. The app routes (charts, stats,
-    // a token's detail) parse with the homepage's empty
-    // tagPath and slug, and would otherwise fall through to the homepage row below.
+    // Only the wiki's own rows answer here. The app routes (/search, /maintenance,
+    // /stats) and a path outside the tree parse with the homepage's empty tagPath
+    // and slug, and would otherwise fall through to the homepage row below.
     if (parsed.type !== 'homepage' && parsed.type !== 'category' && parsed.type !== 'page') {
       return noPage(path?.join('/') ?? '');
     }
@@ -292,7 +290,7 @@ export async function PUT(request: NextRequest, context: RouteContext<PathParams
     const parsed = parsePath(path, 'api');
 
     // Only the wiki's own rows take a write, as GET answers only them: the app
-    // routes (/charts, /stats, …) parse with the homepage's empty tagPath and
+    // routes (/search, /stats, …) parse with the homepage's empty tagPath and
     // slug, so a PUT to one would otherwise save that row.
     if (parsed.type !== 'homepage' && parsed.type !== 'category' && parsed.type !== 'page') return errors.notFound('Invalid path');
 

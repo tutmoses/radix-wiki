@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { EmptyState, JsonLd } from 'wiki-formant/react-server';
 import { parsePath } from '@/lib/path';
-import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSubtreeRefs, getPageRef, getIdeasPages, getPageHistory, findDeletion, resolveBlockData, getSiblingPages, getAssetPages, getTitleIndex } from '@/lib/wiki';
+import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSubtreeRefs, getPageRef, getIdeasPages, getPageHistory, findDeletion, resolveBlockData, getSiblingPages, getTitleIndex } from '@/lib/wiki';
 import { getMaintenanceQueues } from '@/lib/maintenance';
 import { getSession } from '@/lib/auth';
 import { rankRelated, taxonomy } from '@/lib/taxonomy';
@@ -19,7 +19,6 @@ import { sanitizePage } from '@/lib/sanitize';
 import { NowProvider } from '@/lib/now';
 // Payloads carry wallet-authored titles and excerpts, so they go out through
 // `wiki-formant/react-server`'s JsonLd, which escapes an authored `</script>`.
-import { chartsHeadline } from '@/lib/radix/headline';
 import { articleLd, cardUrl, citationsFromReferences, collectionLd, describe, documentTitle, faqPageLd, placedTitle, questionPairs } from 'wiki-formant/metadata';
 import { STATIC_PAGES } from '@/lib/static-pages';
 import { prisma } from '@/lib/prisma/client';
@@ -32,16 +31,11 @@ const HistoryView = dynamic(() => import('@/components/HistoryView'), { loading:
 const SearchView = dynamic(() => import('@/components/SearchView'), { loading: () => <PageSkeleton /> });
 const MaintenanceView = dynamic(() => import('@/components/MaintenanceView'), { loading: () => <PageSkeleton /> });
 const SiteStats = dynamic(() => import('@/components/SiteStats'), { loading: () => <PageSkeleton /> });
-import ChartsOverview from '@/components/charts/ChartsOverview';
-import ValidatorsView from '@/components/charts/ValidatorsView';
-import TokensView from '@/components/charts/TokensView';
-import TokenDetailView from '@/components/charts/TokenDetailView';
 import { pageDescription, pagePath, pageUrl } from '@/lib/utils';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { CARD, SITE_DESCRIPTION, SITE_NAME, SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
 import { ogMetadata } from '@/lib/og';
 import { articleType, aboutEntity, articleGraphProps, articleLearningProps, datasetLd } from '@/lib/entity-ld';
-import { getTokenDetail, getTopTokens } from '@/lib/radix/tokens';
 import type { WikiPage } from '@/types';
 import { leafBlocks } from '@/lib/block-utils';
 
@@ -69,17 +63,6 @@ type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Recor
 
 const NOINDEX_ROBOTS = { index: false, follow: true, googleBot: { index: false, follow: true } } as const;
 
-/**
- * A token has a page when the wiki lists it: OciSwap's traded tokens, which the
- * tables link, and those an article documents. Any other `resource_` address is
- * a 404. While OciSwap does not answer, the list is unknown rather than empty, so the page
- * renders and the ledger alone decides whether the resource exists.
- */
-async function isListedToken(address: string) {
-  const [top, assets] = await Promise.all([getTopTokens().catch(() => null), getAssetPages().catch(() => ({}))]);
-  return address in assets || !top || top.some(t => t.address === address);
-}
-
 /** The layout's title template appends this; `placedTitle` counts it. */
 const TITLE_SUFFIX = ` | ${SITE_NAME}`;
 
@@ -87,45 +70,26 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path } = await params;
   const parsed = parsePath(path);
 
-  // Token detail — derive unique metadata from on-chain data
-  if (parsed.type === 'token-detail') {
-    if (!await isListedToken(parsed.tokenAddress)) notFound();
-    const token = await getTokenDetail(parsed.tokenAddress);
-    if (!token) notFound();
-    const canonical = `${SITE_URL}/charts/tokens/${parsed.tokenAddress}`;
-    const label = token.symbol || token.name || 'Token';
-    const fullName = token.name && token.symbol && token.name !== token.symbol ? `${token.name} (${token.symbol})` : (token.name || token.symbol || 'Token');
-    const title = `${label} – Token on Radix`;
-    const baseDesc = `${fullName}, a token on Radix: its live price and 24-hour change, supply, largest holders, on-chain metadata and who can mint, burn or freeze it.`;
-    const description = describe(`${baseDesc} ${token.description ?? ''}`);
-    return { title, description, ...ogMetadata({ title, description, url: canonical, type: 'article' }) };
+  if (parsed.type === 'homepage') {
+    const { title, description } = STATIC_PAGES.homepage!;
+    // A row with a banner like any article, and its card is that banner. Its document
+    // title is keyword-length, so the card carries the wiki's name instead.
+    const og = ogMetadata({ title, description, url: SITE_URL, imageTitle: SITE_NAME, banner: (await getHomepage())?.bannerImage });
+    return {
+      title: { absolute: title },
+      description,
+      ...og,
+      // `markdownTwin` would advertise `${url}.md`, which on a bare origin is
+      // another host; the homepage's twin is /index.md.
+      alternates: { ...og.alternates, types: { 'text/markdown': `${SITE_URL}/index.md` } },
+    };
   }
 
-  // The non-article routes — homepage included — read their metadata off the
-  // one table that also drives the sitemap and llms.txt.
+  // Search, maintenance and stats: noindex, and no social card for a URL that shouldn't be shared.
   const staticPage = STATIC_PAGES[parsed.type];
   if (staticPage) {
-    const { path: staticPath, title, description, noindex, absoluteTitle } = staticPage;
-    const url = staticPath ? `${SITE_URL}/${staticPath}` : SITE_URL;
-    // /charts unfurls with its numbers; the meta description stays the fixed one search indexes.
-    const live = parsed.type === 'charts' ? await chartsHeadline() : null;
-    // The homepage is a row with a banner like any article, and its card is that banner.
-    const banner = parsed.type === 'homepage' ? (await getHomepage())?.bannerImage : null;
-    // Its document title is keyword-length, so the card carries the wiki's name instead.
-    const imageTitle = parsed.type === 'homepage' ? SITE_NAME : undefined;
-    const og = ogMetadata({ title, description: live ?? description, url, imageTitle, banner });
-    return {
-      // The chart pages name the network they chart, as a short article names its section.
-      title: absoluteTitle ? { absolute: title } : placedTitle(title, staticPath?.startsWith('charts') ? 'Radix network' : null, { suffix: TITLE_SUFFIX }),
-      description,
-      ...(noindex
-        ? { robots: NOINDEX_ROBOTS, alternates: { canonical: url } }
-        : parsed.type === 'homepage'
-          // `markdownTwin` would advertise `${url}.md`, which on a bare origin is
-          // another host; the homepage's twin is /index.md.
-          ? { ...og, alternates: { ...og.alternates, types: { 'text/markdown': `${SITE_URL}/index.md` } } }
-          : og),
-    };
+    const { path: staticPath, title, description } = staticPage;
+    return { title, description, robots: NOINDEX_ROBOTS, alternates: { canonical: `${SITE_URL}/${staticPath}` } };
   }
 
   // Category pages — unique title + description from the hub article if there is
@@ -403,14 +367,6 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
   if (parsed.type === 'stats') {
     const query = await searchParams;
     return <SiteStats query={query} invite={str(query.invite)} />;
-  }
-  if (parsed.type === 'charts') return <ChartsOverview />;
-  if (parsed.type === 'charts-validators') return <ValidatorsView />;
-  if (parsed.type === 'charts-tokens') return <TokensView />;
-  if (parsed.type === 'token-detail') {
-    if (!await isListedToken(parsed.tokenAddress)) notFound();
-    const wikiPage = (await getAssetPages())[parsed.tokenAddress] ?? null;
-    return <TokenDetailView address={parsed.tokenAddress} wikiPage={wikiPage} />;
   }
 
   if (parsed.type === 'homepage') {

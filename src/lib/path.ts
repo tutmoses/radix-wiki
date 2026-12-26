@@ -15,14 +15,17 @@ type Suffix = typeof SUFFIXES[number];
  */
 export const isReservedSlug = (tagPath: string, slug: string): boolean => reservedIn(TREE, tagPath, slug, SUFFIXES);
 
-type ParsedPath = { tagPath: string; slug: string; suffix: Suffix | null } & (
-  | { type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'search' | 'maintenance' | 'stats' | 'charts' | 'charts-validators' | 'charts-tokens' | 'invalid' }
-  | { type: 'token-detail'; tokenAddress: string }
-);
+type ParsedPath = {
+  type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'search' | 'maintenance' | 'stats' | 'invalid';
+  tagPath: string;
+  slug: string;
+  suffix: Suffix | null;
+};
 
 /**
  * The wiki half is `wiki-formant/tree`'s `parseWikiPath`; what stays here is
- * this wiki's static pages, its /charts tree and the API's refusal of /edit.
+ * this wiki's static pages and the API's refusal of /edit. /charts is a route of
+ * its own (`src/app/charts`), so here it is as invalid as any path outside the tree.
  * A category's `/history` addresses its hub article, the empty slug.
  */
 export function parsePath(segments: string[] = [], mode: 'client' | 'api' = 'client'): ParsedPath {
@@ -33,17 +36,9 @@ export function parsePath(segments: string[] = [], mode: 'client' | 'api' = 'cli
   const root = ROOT_ARTICLES.get(segments[0]!);
   if (root) segments = [...root.split('/'), ...segments.slice(1)];
 
-  // Static pages, including the two-segment /charts pair — one lookup over the
-  // same table that gives each of them its metadata and its sitemap row.
+  // Static pages: one lookup over the same table that gives each its metadata.
   const staticType = STATIC_PATH_TYPES.get(segments.join('/'));
-  if (staticType) return { ...base, type: staticType as Exclude<ParsedPath['type'], 'token-detail'> };
-
-  // A token address is the only other thing under /charts; nothing else is.
-  if (segments[0] === 'charts') {
-    const [, tokens, address] = segments;
-    if (segments.length === 3 && tokens === 'tokens' && address?.startsWith('resource_')) return { ...base, type: 'token-detail', tokenAddress: address };
-    return { ...base, type: 'invalid' };
-  }
+  if (staticType) return { ...base, type: staticType as ParsedPath['type'] };
 
   const parsed = parseWikiPath(TREE, segments, { modes: SUFFIXES });
   const suffix = parsed.mode;

@@ -2,7 +2,7 @@
 //
 // The metric, range and step live in the query string (`?m=newAccounts&m-range=all`), so a
 // link opens the view it was copied from. They are read after mount and written with
-// replaceState: awaiting `searchParams` in the catch-all would make every article dynamic.
+// replaceState: awaiting `searchParams` in the route would render it per request.
 
 'use client';
 
