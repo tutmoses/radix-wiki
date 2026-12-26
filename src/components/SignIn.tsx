@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { KeyRound, Wallet } from 'lucide-react';
 import { useStore } from '@/hooks';
-import { Button, Input } from '@/components/ui';
+import { Button } from '@/components/ui';
 
 /** The longest name a passkey account can take, as `@/lib/passkey` holds it to. */
 const NAME_MAX = 24;
@@ -34,7 +34,7 @@ export function SignInOptions({ onDone }: { onDone?: () => void }) {
       <button type="button" className="menu__item" data-keep-open disabled={busy} onClick={() => run('login')}><KeyRound size={16} />Passkey</button>
       <form className="signin-new" data-keep-open onSubmit={e => { e.preventDefault(); run('register'); }}>
         <label htmlFor="signin-name" className="text-small text-text-muted">No wallet? Pick a name and save a passkey. A passkey account can work on the Ideas board; editing articles needs a wallet.</label>
-        <Input id="signin-name" value={name} onChange={e => setName(e.target.value)} placeholder="Name" autoComplete="nickname" minLength={2} maxLength={NAME_MAX} required />
+        <input id="signin-name" className="input" value={name} onChange={e => setName(e.target.value)} placeholder="Name" autoComplete="nickname" minLength={2} maxLength={NAME_MAX} required />
         <Button type="submit" variant="secondary" size="sm" disabled={busy}>Create account</Button>
       </form>
     </>

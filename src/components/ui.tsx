@@ -2,7 +2,7 @@
 
 'use client';
 
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type HTMLAttributes } from 'react';
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes } from 'react';
 import dynamic from 'next/dynamic';
 import { cn } from '@/lib/utils';
 
@@ -33,10 +33,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   )
 );
 Button.displayName = 'Button';
-
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn('input', className)} {...props} />;
-}
 
 // Badge - with static class mappings for Tailwind JIT
 type BadgeVariant = 'default' | 'secondary' | 'info' | 'success' | 'warning' | 'danger';

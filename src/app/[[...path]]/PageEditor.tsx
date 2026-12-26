@@ -10,7 +10,7 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { BlockEditor, InfoboxEditor, uploadImage } from '@/components/BlockEditor';
 import { findInfobox } from '@/components/BlockRenderer';
 import { EmptyState, Highlight, PageWithInfobox } from 'wiki-formant/react-server';
-import { Button, Input } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { useAuth, useFetch, useStore } from '@/hooks';
 import { pageBase, pagePath, refusalOf, refusalText, sendJson } from '@/lib/utils';
 import { isReservedSlug } from '@/lib/path';
@@ -87,7 +87,8 @@ function UserSearch({ initial = '', placeholder, exclude, onPick, onClear }: {
 
   return (
     <div ref={ref} className="relative">
-      <Input
+      <input
+        className="input"
         value={query}
         onChange={e => { setQuery(e.target.value); setOpen(true); if (!e.target.value) onClear?.(); }}
         onFocus={() => setOpen(true)}
@@ -172,12 +173,12 @@ function MetadataFields({ metadataKeys, metadata, onChange, invalidKeys = [] }: 
                 onClear={() => updateField(key, '')}
               />
             ) : (
-              <Input
+              <input
                 type={type === 'url' || type === 'date' ? type : undefined}
                 value={metadata[key] || ''}
                 onChange={e => updateField(key, e.target.value)}
                 placeholder={type === 'resource_address' ? 'resource_rdx1...' : type === 'date' ? undefined : label}
-                className={type === 'resource_address' ? 'font-mono' : undefined}
+                className={type === 'resource_address' ? 'input font-mono' : 'input'}
               />
             )}
             {invalidKeys.includes(key) && !metadata[key]?.trim() && <span className="text-error text-xs">Required</span>}
@@ -487,7 +488,7 @@ export default function PageEditor({ page, tagPath, slug }: { page: WikiPage | n
         )}
         {!isCreating && (
           <>
-            <Input value={revisionMessage} onChange={e => setRevisionMessage(e.target.value)} placeholder="Edit summary — what changed and why (optional)" maxLength={200} />
+            <input className="input" value={revisionMessage} onChange={e => setRevisionMessage(e.target.value)} placeholder="Edit summary — what changed and why (optional)" maxLength={200} />
             <label className="row"><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} />I checked this page's facts against its sources</label>
           </>
         )}
