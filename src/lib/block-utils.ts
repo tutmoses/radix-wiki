@@ -7,6 +7,7 @@ import { RSS_LIMIT, type Block, type BlockType } from '@/types/blocks';
 import { defineBlocks, MAX_BLOCK_ROWS } from 'wiki-formant/validation';
 import { Activity, List, Columns, TrendingUp, Pencil, Info, Rss, Code2, BarChart3, CalendarDays, MapPin, MessageSquareQuote, LayoutGrid, QrCode, ListOrdered, AlertTriangle, type LucideIcon } from 'lucide-react';
 import { coreBlockDefaults, leafBlocks as leaves, LIST_SOURCES } from 'wiki-formant/blocks';
+import { XRD_ADDRESS } from '@/lib/radix/config';
 import { ACTIVITY_METRICS, isActivityMetric } from '@/lib/radix/metrics';
 
 type BlockSpec = { label: string; icon: LucideIcon; hint: string; insertable?: true; create: () => Omit<Block, 'id'> };
@@ -18,7 +19,7 @@ export const BLOCK_META: Record<BlockType, BlockSpec> = {
   banner: { label: 'Notice Banner', icon: AlertTriangle, hint: 'A notice at the top of the page', insertable: true, create: CORE.banner },
   columns: { label: 'Columns', icon: Columns, hint: 'Two to four columns of blocks', insertable: true, create: CORE.columns },
   list: { label: 'Page List', icon: List, hint: 'The pages in a category, the newest, or pages you pick', insertable: true, create: CORE.list },
-  assetPrice: { label: 'Asset Price', icon: TrendingUp, hint: "A Radix token's live price and chart", insertable: true, create: () => ({ type: 'assetPrice', resourceAddress: 'resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd', showChange: true }) },
+  assetPrice: { label: 'Asset Price', icon: TrendingUp, hint: "A Radix token's live price and chart", insertable: true, create: () => ({ type: 'assetPrice', resourceAddress: XRD_ADDRESS, showChange: true }) },
   networkChart: { label: 'Network Chart', icon: Activity, hint: 'Daily Radix network activity, live', insertable: true, create: () => ({ type: 'networkChart', metric: 'transactions', range: '1y' }) },
   rssFeed: { label: 'RSS Feed', icon: Rss, hint: 'Items from an RSS or JSON feed', insertable: true, create: () => ({ type: 'rssFeed', url: 'https://tutmoses.github.io/rss-feed/feeds.json', limit: RSS_LIMIT }) },
   codeTabs: { label: 'Code Tabs', icon: Code2, hint: 'Code samples, a tab per language', insertable: true, create: CORE.codeTabs },

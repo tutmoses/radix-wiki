@@ -1,7 +1,7 @@
 // src/lib/radix/balance.ts
 
 import { XRD_ADDRESS } from './config';
-import { paginatedGatewayFetch } from './gateway';
+import { num, paginatedGatewayFetch } from './gateway';
 import { prisma } from '@/lib/prisma/client';
 import { getXrdRequired, XRD_NOT_A_FEE } from '@/lib/tags';
 import { errors, json } from 'wiki-formant/http';
@@ -14,7 +14,7 @@ async function getXrdBalance(address: string): Promise<number> {
   const amounts = await paginatedGatewayFetch<number, { items?: { amount: string }[] }>(
     '/state/entity/page/fungible-vaults/',
     { address, resource_address: XRD_ADDRESS },
-    (data) => data.items?.map(v => parseFloat(v.amount || '0')) ?? [],
+    (data) => data.items?.map(v => num(v.amount)) ?? [],
     'balance',
   );
   return amounts.reduce((sum, n) => sum + n, 0);

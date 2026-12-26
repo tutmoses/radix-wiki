@@ -5,9 +5,8 @@
 // record; this only reads it back, so staking history needs no table and no cron of
 // its own, and starts on 16 August 2026, the first stored week.
 
-import { unstable_cache } from 'next/cache';
-import { prisma } from '@/lib/prisma/client';
 import { WEEKLY_PAGE } from '@/lib/week-in-review';
+import { getPage } from '@/lib/wiki';
 import { ISO_DAY } from './activity';
 
 type Snapshot = {
@@ -19,7 +18,7 @@ type Snapshot = {
   top10Share?: number;
 };
 
-/** One week, as /charts plots it: `time` in UTC seconds. A figure the week did not record is NaN, which serialises as null and is dropped from that metric's line. */
+/** One week, as /charts plots it: `time` in UTC seconds. A figure the week did not record is NaN, which is dropped from that metric's line. */
 export interface WeeklyPoint {
   time: number;
   totalStake: number;
@@ -30,21 +29,17 @@ export interface WeeklyPoint {
 
 const figure = (n: number | undefined | null) => (typeof n === 'number' && isFinite(n) ? n : NaN);
 
-export const getWeeklySnapshots = unstable_cache(
-  async (): Promise<WeeklyPoint[]> => {
-    const page = await prisma.wikiPage.findUnique({ where: { siteId_tagPath_slug: { siteId: '', ...WEEKLY_PAGE } }, select: { metadata: true } });
-    const snapshots = ((page?.metadata as { state?: { snapshots?: Snapshot[] } } | null)?.state?.snapshots ?? [])
-      .filter(s => ISO_DAY.test(s.week))
-      .sort((a, b) => a.week.localeCompare(b.week));
-    return snapshots.map(s => ({
+export async function getWeeklySnapshots(): Promise<WeeklyPoint[]> {
+  const page = await getPage(WEEKLY_PAGE.tagPath, WEEKLY_PAGE.slug);
+  const { state } = (page?.metadata ?? {}) as { state?: { snapshots?: Snapshot[] } };
+  return (state?.snapshots ?? [])
+    .filter(s => ISO_DAY.test(s.week))
+    .sort((a, b) => a.week.localeCompare(b.week))
+    .map(s => ({
       time: Date.parse(`${s.week}T00:00:00Z`) / 1000,
       totalStake: figure(s.totalStake),
       stakedShare: s.totalStake && s.xrdSupply ? (s.totalStake / s.xrdSupply) * 100 : NaN,
       nakamoto: figure(s.nakamoto),
       top10Share: figure(s.top10Share),
     }));
-  },
-  ['network-weekly-v2'],
-  // The snapshot script writes through the `wiki` tag like every page edit.
-  { revalidate: 86400, tags: ['wiki'] },
-);
+}

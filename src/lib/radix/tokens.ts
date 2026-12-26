@@ -57,8 +57,7 @@ type OciToken = { address?: unknown; resource_address?: unknown; symbol?: string
 function parseOciToken(t: OciToken): TokenSummary | null {
   const address = t.address ?? t.resource_address;
   if (!address || typeof address !== 'string') return null;
-  const price = num(t.price?.usd?.now);
-  const price24h = num(t.price?.usd?.['24h']);
+  const price = ociswapPrice(200, t);
   const volume = num(t.volume?.usd?.['24h']);
   const marketCap = num(t.market_cap?.circulating?.usd?.now ?? t.market_cap?.usd?.now);
 
@@ -67,8 +66,8 @@ function parseOciToken(t: OciToken): TokenSummary | null {
     symbol: t.symbol ?? '',
     name: t.name ?? '',
     iconUrl: t.icon_url,
-    price,
-    change24h: price24h > 0 && price > 0 ? ((price - price24h) / price24h) * 100 : undefined,
+    price: price.kind === 'priced' ? price.usd : 0,
+    change24h: price.kind === 'priced' ? price.change24h : undefined,
     volume24h: volume > 0 ? volume : undefined,
     marketCap: marketCap > 0 ? marketCap : undefined,
   };

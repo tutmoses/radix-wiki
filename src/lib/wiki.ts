@@ -23,16 +23,14 @@ import { readNews, type News } from '@/lib/news';
 import { NEWS_PAGE } from '@/lib/static-pages';
 import { RECAP_PREFIX } from '@/lib/week-in-review';
 import { checklistProgress } from '@/lib/checklist';
+import { sql } from '@/lib/track';
 
 /**
  * The wiki's pages and revisions: `wiki-formant/store` over this app's client.
  * Every write goes through it, so every content change has its revision and a
  * save that lost a race is refused rather than applied over the other one.
  */
-export const store = wikiStore<Block>({
-  sql: (query, ...values) => prisma.$queryRawUnsafe(query, ...values),
-  hidden: TAG_TREE.hiddenPaths,
-});
+export const store = wikiStore<Block>({ sql, hidden: TAG_TREE.hiddenPaths });
 
 // ========== AUTHORS ==========
 export const AUTHOR_SELECT = { select: { id: true, displayName: true, shortAddress: true, avatarUrl: true } } as const;
