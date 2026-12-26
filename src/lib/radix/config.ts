@@ -15,6 +15,9 @@ export const RADIX_CONFIG = {
 // these two constants, so they are resolved once here rather than looked up per call.
 const STOKENET = RADIX_CONFIG.networkId === 2;
 
+/** The configured network's name, as a reader is told it. */
+export const NETWORK_NAME = STOKENET ? 'Stokenet' : 'Mainnet';
+
 /** The Gateway serving the configured network. */
 export const GATEWAY_URL = STOKENET ? 'https://stokenet.radixdlt.com' : 'https://mainnet.radixdlt.com';
 

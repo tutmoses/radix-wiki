@@ -6,7 +6,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import { toast } from 'wiki-formant/react';
 import { loadRadixWallet, type RadixToolkit } from 'wiki-formant/rola-client';
 import { useStore } from '@/hooks';
-import { RADIX_CONFIG } from '@/lib/radix/config';
+import { NETWORK_NAME, RADIX_CONFIG } from '@/lib/radix/config';
 import { readSignIn, sendJson } from '@/lib/utils';
 import type { AuthSession, RadixWalletData, SignedChallenge } from '@/types';
 
@@ -23,6 +23,7 @@ const toWalletData = ({ persona, accounts }: RadixWalletData): RadixWalletData =
 const connectFailure = ({ error, message }: { error: string; message?: string }): string | null =>
   error === 'rejectedByUser' || error === 'canceledByUser' ? null
   : error === 'ChallengeGeneratorError' ? 'Sign-in could not start: the wiki did not issue a sign-in challenge. Try again in a moment.'
+  : error === 'wrongNetwork' ? `Your Radix Wallet is on a different network. Open Gateways in the wallet's settings, switch to ${NETWORK_NAME}, then try again.`
   : `The Radix Wallet did not connect${message ? ` (${message})` : ''}. Try again.`;
 
 export function RadixProvider({ children }: { children: React.ReactNode }) {
