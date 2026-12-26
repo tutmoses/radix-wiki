@@ -25,12 +25,12 @@ import { SITE_URL } from '@/lib/site';
 import { WIKI_READ, toWikiPage, authorsOf } from '@/lib/wiki';
 import { corpusSections } from '@/lib/llms';
 import { TAG_TREE, SHARED_PATHS, getMetadataKeys, xrdGates } from '@/lib/tags';
-import { categoryLabel, readSignIn } from '@/lib/utils';
+import { categoryLabel } from '@/lib/utils';
 import { BLOCK_SCHEMA } from '@/lib/block-utils';
 import { REQUEST_BODY_MAX, UPLOAD } from '@/lib/api';
 import { sql, trackFeedback, trackSearch } from '@/lib/track';
 import { MCP_SURFACE } from 'wiki-formant/analytics';
-import { generateChallenge, CHALLENGE_TTL_SEC, SESSION_SEC } from '@/lib/auth';
+import { generateChallenge, openSession, walletUser, CHALLENGE_TTL_SEC, SESSION_SEC } from '@/lib/auth';
 import { RADIX_CONFIG } from '@/lib/radix/config';
 
 /** Reported by `initialize`. `name` is the MCP server id, distinct from the
@@ -123,11 +123,8 @@ export const TOOLS: McpToolSpec[] = [
       examples: ['How many transactions did Radix process last week?', 'How much XRD was burned in September 2026?', 'Did activity recover after the August 2026 halt?'],
     },
   },
-  // Forwarded to the REST login the wallet flow uses, so the session and its
-  // user row are made in one place. The challenge is made here rather than
-  // fetched from /api/auth/challenge: that route budgets each caller's address,
-  // and a fetch from this function arrives from the server's own, so every
-  // agent would share one bucket.
+  // In-process, on the functions /api/auth and /api/auth/challenge run: a fetch from
+  // here would arrive from the server's own address, which every agent would share.
   ...rolaLoginTools({
     site: 'the wiki',
     dAppDefinitionAddress: RADIX_CONFIG.dAppDefinitionAddress,
@@ -141,30 +138,22 @@ export const TOOLS: McpToolSpec[] = [
       sign: { address: 'your virtual account address derived from the public key — the key must be an on-ledger owner_keys entry' },
       address: 'Your account address (virtual account of the signing key; its public key must be an on-ledger owner_keys entry)',
     },
-    // A refused proof is the agent's to re-sign; an outage is thrown as the 503
-    // it is, which `rolaLoginTools` answers as retryable, never as a bad key.
+    // A refused proof is the agent's to re-sign. Anything thrown is an outage, which
+    // `rolaLoginTools` answers as retryable when it is a 503, never as a bad key.
     login: async signed => {
-      const answer = await readSignIn<{ token?: string; expiresAt?: string; radixAddress?: string }>(fetch(`${SITE_URL}/api/auth`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accounts: [{ address: signed.address }], signedChallenge: signed }),
-      }));
-      switch (answer.kind) {
-        case 'ok': {
-          const { token, expiresAt, radixAddress } = answer.data;
-          if (!token || !expiresAt) throw new HttpError(503, SIGN_IN_UNAVAILABLE);
-          return { token, expiresAt, radixAddress };
-        }
-        case 'refused':
-          throw new McpToolError(answer.reason, {
-            state: 'refused',
-            hint: `Challenges are single-use and expire after ${CHALLENGE_TTL_SEC / 60} minutes: call get_challenge again and sign the new one. The signing recipe is in its response; the public key must be an on-ledger owner_keys entry for the account.`,
-          });
-        case 'unavailable':
-          throw new HttpError(503, answer.reason);
-        default:
-          return answer satisfies never;
+      const outage = (error: unknown): never => {
+        console.error('MCP login error', error);
+        throw new HttpError(503, SIGN_IN_UNAVAILABLE);
+      };
+      const proven = await walletUser(signed).catch(outage);
+      if ('refused' in proven) {
+        throw new McpToolError(proven.refused, {
+          state: 'refused',
+          hint: `Challenges are single-use and expire after ${CHALLENGE_TTL_SEC / 60} minutes: call get_challenge again and sign the new one. The signing recipe is in its response; the public key must be an on-ledger owner_keys entry for the account.`,
+        });
       }
+      const { token, expiresAt } = await openSession(proven.user).catch(outage);
+      return { token, expiresAt, radixAddress: proven.user.radixAddress };
     },
   }),
   {

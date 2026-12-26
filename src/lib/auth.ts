@@ -10,9 +10,10 @@
 
 import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
-import { bearerToken, createRola, sessionSecret, signSession, verifySession } from 'wiki-formant/rola';
+import { bearerToken, createRola, sessionSecret, signSession, verifySession, type SignedChallenge } from 'wiki-formant/rola';
 import { prisma } from '@/lib/prisma/client';
 import { RADIX_CONFIG } from '@/lib/radix/config';
+import type { RadixAccount, RadixPersona } from '@/types';
 
 export type { SignedChallenge } from 'wiki-formant/rola';
 
@@ -33,7 +34,7 @@ export const CHALLENGE_TTL_SEC = parseInt(process.env.CHALLENGE_EXPIRATION || '3
 const secret = sessionSecret(process.env.JWT_SECRET);
 const hash = (token: string) => createHash('sha256').update(token).digest('base64url');
 
-export const { generateChallenge, verifySignedChallenge } = createRola({
+const { generateChallenge, verifySignedChallenge } = createRola({
   expectedOrigin: RADIX_CONFIG.applicationUrl,
   dAppDefinitionAddress: RADIX_CONFIG.dAppDefinitionAddress,
   networkId: RADIX_CONFIG.networkId,
@@ -41,6 +42,7 @@ export const { generateChallenge, verifySignedChallenge } = createRola({
   challenges: prisma.challenge,
   challengeTtlSec: CHALLENGE_TTL_SEC,
 });
+export { generateChallenge };
 
 async function verifyToken(token: string): Promise<AuthSession | null> {
   const claims = await verifySession<SessionClaims>(token, secret);
@@ -63,7 +65,54 @@ async function verifyToken(token: string): Promise<AuthSession | null> {
 /** The user a session is opened for: a `User` row, as far as the token carries it. */
 type SessionUser = { id: string; radixAddress: string | null; personaAddress: string | null; displayName: string | null };
 
-export async function createSession(user: SessionUser): Promise<{ token: string; expiresAt: Date }> {
+/**
+ * The user a wallet's signed challenge proves, made on its first sign-in: the one
+ * path /api/auth and the MCP `login` tool share. `refused` says why a proof does
+ * not hold; an outage is thrown as the 503 it is.
+ *
+ * The user is keyed on the address the proof verified, never on one `wallet`
+ * merely names. `accounts` is unsigned: keying on accounts[0] would let anyone
+ * sign a challenge with their own key and log in as any address on the ledger.
+ *
+ * `current` is the browser's session, if it has one. A passkey account connecting
+ * its first wallet keeps its account and gains the address.
+ */
+export async function walletUser(
+  signed: SignedChallenge,
+  wallet: { accounts?: RadixAccount[]; persona?: RadixPersona | undefined } = {},
+  current: AuthSession | null = null,
+): Promise<{ user: SessionUser; isNewUser: boolean } | { refused: string }> {
+  const verified = await verifySignedChallenge(signed);
+  if (!verified.isValid) return { refused: verified.error };
+
+  const { accounts, persona } = wallet;
+  const radixAddress = signed.address;
+  const known = await prisma.user.findUnique({ where: { radixAddress } });
+  if (known) {
+    const user = persona?.identityAddress || persona?.label
+      ? await prisma.user.update({
+        where: { id: known.id },
+        data: { personaAddress: persona.identityAddress || known.personaAddress, displayName: persona.label || known.displayName },
+      })
+      : known;
+    return { user, isNewUser: false };
+  }
+
+  const personaAddress = persona?.identityAddress ?? null;
+  if (current && !current.radixAddress) {
+    // Conditional, so two proofs racing for one account cannot both attach.
+    const attached = await prisma.user.updateMany({ where: { id: current.userId, radixAddress: null }, data: { radixAddress, personaAddress } });
+    if (attached.count === 1) {
+      await destroySession();
+      return { user: await prisma.user.findUniqueOrThrow({ where: { id: current.userId } }), isNewUser: false };
+    }
+  }
+  const displayName = persona?.label || accounts?.find(a => a.address === radixAddress)?.label || null;
+  return { user: await prisma.user.create({ data: { radixAddress, personaAddress, displayName } }), isNewUser: true };
+}
+
+/** Opens a session and hands back its token, which an agent sends as its Bearer header. */
+export async function openSession(user: SessionUser): Promise<{ token: string; expiresAt: Date }> {
   const claims: SessionClaims = {
     userId: user.id,
     radixAddress: user.radixAddress,
@@ -73,6 +122,12 @@ export async function createSession(user: SessionUser): Promise<{ token: string;
   const token = await signSession(claims, secret, SESSION_SEC);
   const expiresAt = new Date(Date.now() + SESSION_SEC * 1000);
   await prisma.session.create({ data: { userId: user.id, tokenHash: hash(token), expiresAt } });
+  return { token, expiresAt };
+}
+
+/** `openSession`, kept in this browser's cookie. */
+export async function createSession(user: SessionUser): Promise<{ token: string; expiresAt: Date }> {
+  const { token, expiresAt } = await openSession(user);
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -88,13 +143,13 @@ export const sessionJson = ({ id, radixAddress, personaAddress, displayName }: S
   userId: id, radixAddress, personaAddress, displayName, expiresAt: expiresAt.toISOString(),
 });
 
-/** The cookie's session, else the request's Bearer token: agents send the same token as a header. */
+/**
+ * The session a request's Bearer token names, else the cookie's. An agent sends the
+ * token on purpose, so it decides who writes even from a client that holds a cookie.
+ */
 export async function getSession(request?: { headers: { get(name: string): string | null } }): Promise<AuthSession | null> {
-  const cookieToken = (await cookies()).get(COOKIE)?.value;
-  const session = cookieToken ? await verifyToken(cookieToken) : null;
-  if (session) return session;
-  const bearer = request && bearerToken(request.headers);
-  return bearer ? verifyToken(bearer) : null;
+  const token = (request && bearerToken(request.headers)) ?? (await cookies()).get(COOKIE)?.value;
+  return token ? verifyToken(token) : null;
 }
 
 /** Signs this browser out; `everywhere` ends every session its user holds, agents' Bearer tokens included. */

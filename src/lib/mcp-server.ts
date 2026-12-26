@@ -8,7 +8,9 @@
 // The protocol edges (CORS, GET→405, −32700, bare 202, batch cap, teaching arg
 // validation) are `wiki-formant/mcp`, shared with the other wikis.
 
-import { categoryLabel, pageUrl, pageBase, refusalOf, type WriteRefusal } from '@/lib/utils';
+import { NextRequest } from 'next/server';
+import { DELETE, POST, PUT } from '@/app/api/wiki/[[...path]]/route';
+import { categoryLabel, pageUrl, refusalOf, type WriteRefusal } from '@/lib/utils';
 import { isoDate } from 'wiki-formant/freshness';
 import { SIBLING_WIKI, SITE_NAME, SITE_URL, X } from '@/lib/site';
 import { followNote } from 'wiki-formant/social';
@@ -120,10 +122,11 @@ const segmentsOf = (raw: string) => raw.replace(/^https?:\/\/[^/]+/, '').split(/
 
 // ========== WRITE HANDLERS ==========
 //
-// Writes forward to the REST wiki API carrying the caller's bearer token, so
-// ROLA auth, $XRD balance gating, locked/author-only checks, block validation,
-// semver bumping, the revision entry, and cache revalidation all stay in the
-// one handler that already owns them: this is a transport.
+// Writes call the REST wiki API's own handlers in-process, carrying the caller's
+// bearer token, so ROLA auth, $XRD balance gating, locked/author-only checks, block
+// validation, semver bumping, the revision entry, and cache revalidation all stay
+// in the one place that already owns them: this is a transport. A fetch of
+// `SITE_URL` would run production's handlers from a preview or a dev server.
 
 /** The caller's bearer token, or the teaching refusal that names the login flow. */
 function signedIn(request: Request): string {
@@ -177,17 +180,16 @@ async function answer(request: Promise<Response>): Promise<Record<string, unknow
   throw refusalError(refusalOf(res, data));
 }
 
-async function forwardWrite(path: string, method: 'POST' | 'PUT' | 'DELETE', body: unknown, request: Request): Promise<Record<string, unknown>> {
-  const auth = signedIn(request);
-  return answer(fetch(`${SITE_URL}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json', Authorization: auth },
-    body: JSON.stringify(body),
-  }));
+const WRITES = { POST, PUT, DELETE };
+
+async function write(method: keyof typeof WRITES, path: string[], body: unknown, request: Request): Promise<Record<string, unknown>> {
+  const headers = { 'Content-Type': 'application/json', Authorization: signedIn(request) };
+  const sent = new NextRequest(`${SITE_URL}/api/wiki/${path.join('/')}`, { method, headers, ...(body !== undefined && { body: JSON.stringify(body) }) });
+  return answer(WRITES[method](sent, { params: Promise.resolve({ path }) }));
 }
 
 async function create_page(args: Record<string, unknown>, request: Request) {
-  const result = await forwardWrite('/api/wiki', 'POST', args, request);
+  const result = await write('POST', [], args, request);
   return {
     created: true,
     url: pageUrl(result.tagPath as string, result.slug as string),
@@ -199,7 +201,7 @@ async function create_page(args: Record<string, unknown>, request: Request) {
 }
 
 async function edit_page(args: Record<string, unknown>, request: Request) {
-  const result = await forwardWrite(`/api/wiki${pageBase(args.tagPath as string, (args.slug as string) ?? '')}`, 'PUT', args, request);
+  const result = await write('PUT', segmentsOf(`${args.tagPath}/${args.slug ?? ''}`), args, request);
   return {
     edited: true,
     url: pageUrl(result.tagPath as string, result.slug as string),
@@ -208,15 +210,15 @@ async function edit_page(args: Record<string, unknown>, request: Request) {
 }
 
 async function restore_revision(args: Record<string, unknown>, request: Request) {
-  const path = segmentsOf(String(args.path ?? '')).join('/');
-  const result = await forwardWrite(`/api/wiki/${path}/history`, 'POST', { revisionId: args.revisionId }, request);
-  return { restored: true, url: `${SITE_URL}/${path}`, version: result.version };
+  const path = segmentsOf(String(args.path ?? ''));
+  const result = await write('POST', [...path, 'history'], { revisionId: args.revisionId }, request);
+  return { restored: true, url: `${SITE_URL}/${path.join('/')}`, version: result.version };
 }
 
 async function delete_page(args: Record<string, unknown>, request: Request) {
-  const path = segmentsOf(String(args.path ?? '')).join('/');
-  await forwardWrite(`/api/wiki/${path}`, 'DELETE', undefined, request);
-  return { deleted: true, path };
+  const path = segmentsOf(String(args.path ?? ''));
+  await write('DELETE', path, undefined, request);
+  return { deleted: true, path: path.join('/') };
 }
 
 // The same multipart POST the editor sends, through the same handler, so its
