@@ -55,6 +55,9 @@ const SPECS = [
   { file: '10-badge-proof-auth', marker: 'badge-proof-auth', heading: 'Badge, Proof, Auth Zone',
     tagPath: 'contents/tech/core-concepts', slug: 'access-rules-and-auth-zones', after: '<h2>How a check is resolved</h2>',
     caption: 'A badge never leaves its vault: a proof of it goes onto the auth zone, and the access rule is tested against the zone before the method body runs.' },
+  { file: '13-package-code', marker: 'package-code', heading: 'What a Package Stores',
+    tagPath: 'contents/tech/core-concepts', slug: 'blueprints-and-packages', after: 'id="what-a-package-holds"',
+    caption: 'Publishing a package puts its code on the ledger twice, as uploaded and with metering added, beside its definitions, schemas, royalties and dependencies.' },
   ...[
     { file: '05-hyperscale-layers', marker: 'hyperscale-layers', heading: 'Three Layers, One Clock', after: 'id="how-it-works"',
       caption: 'hyperscale-rs runs three consensus mechanisms: the beacon chain assigns committees, each shard orders its own transactions, and execution is voted on separately.' },

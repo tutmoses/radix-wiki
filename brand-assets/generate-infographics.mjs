@@ -573,6 +573,44 @@ function pqQuorum() {
   return { W, H, title: 'Post-Quantum Quorums', tag: 'HYPERSCALE-RS', note: 'Lead developer of hyperscale-rs, t.me/hyperscale_rs, 24–25 Nov 2026', body: b };
 }
 
+// What publishing a package writes to the ledger, for the Blueprints & Packages page. Read from
+// radixdlt-scrypto: the partitions in blueprints/package/substates.rs; both copies of the code
+// written in blueprints/package/package.rs; metering injected in vm/wasm/prepare.rs.
+function packageCode() {
+  const W = 760, L = 48, R = W - L, w = R - L;
+  let b = paras(L, 150, 'Publishing a Scrypto package writes its code to the ledger twice: the file the developer sent, and the same file with metering calls added, which is the one the Radix Engine runs.', 93, { size: 14, lh: 21, fill: C.text2 });
+  const top = 212, cw = (w - 14) / 2, ch = 132, fx = L + cw + 14;
+  b += card(L, top, w, 62);
+  b += t(L + 20, top + 27, 'The developer publishes a package', { size: 16, w: 700, fill: C.text });
+  b += t(L + 20, top + 47, 'Compiled WebAssembly, with a definition of each blueprint in it.', { size: 14, fill: C.text2 });
+  const y = top + 62 + 34;
+  b += down(L + cw / 2, top + 64, y - 3);
+  b += down(fx + cw / 2, top + 64, y - 3, C.getaway);
+  b += card(L, y, cw, ch);
+  b += t(L + 18, y + 30, 'Original code', { size: 16, w: 700, fill: C.xrd });
+  b += paras(L + 18, y + 56, 'The file exactly as it was uploaded, so anyone can read what was published.', 40, { size: 14, lh: 20, fill: C.text2 });
+  b += card(fx, y, cw, ch, true);
+  b += t(fx + 18, y + 30, 'Metered code', { size: 16, w: 700, fill: C.getaway });
+  b += paras(fx + 18, y + 56, 'The copy the engine runs. The added calls measure its work as it executes, and the execution fee follows from that.', 40, { size: 14, lh: 20, fill: C.text2 });
+  const ly = y + ch + 34;
+  b += sectionLabel(L, ly, 'STORED WITH THE CODE');
+  const items = [
+    ['Blueprint definitions', 'functions, events and rules'], ['Type schemas', 'so a wallet can read its data'],
+    ['Royalties', 'the settings and what they earned'], ['Dependencies', 'addresses the code relies on'],
+  ];
+  const ih = 60;
+  items.forEach(([name, desc], i) => {
+    const x = i % 2 ? fx : L, iy = ly + 16 + Math.floor(i / 2) * (ih + 10);
+    b += card(x, iy, cw, ih);
+    b += t(x + 18, iy + 26, name, { size: 15, w: 700, fill: C.text });
+    b += t(x + 18, iy + 46, desc, { size: 14, fill: C.muted });
+  });
+  const ny = ly + 16 + 2 * ih + 10 + 28;
+  b += paras(L, ny, 'No function replaces the code of a published package. A new version is a new package at a new address.', 90, { size: 14, lh: 19, fill: C.muted });
+  const H = ny + 19 + 72;
+  return { W, H, title: 'What a Package Stores', tag: 'SCRYPTO PACKAGES', note: 'radixdlt-scrypto · package/substates.rs, package.rs, wasm/prepare.rs', body: b };
+}
+
 // ============================ render ========================================
 // scripts/seed-infographics.mjs embeds these through `svgOf`, so the page carries what this file draws.
 export const GRAPHICS = [
@@ -587,6 +625,7 @@ export const GRAPHICS = [
   { file: '10-badge-proof-auth', build: badgeProofAuth },
   { file: '11-token-company-flows', build: tokenCompanyFlows },
   { file: '12-pq-quorum', build: pqQuorum },
+  { file: '13-package-code', build: packageCode },
 ];
 
 /** The finished SVG of one graphic, with the dimensions `renderPngs` takes. */
