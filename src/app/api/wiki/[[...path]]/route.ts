@@ -13,7 +13,7 @@ import { toListing } from 'wiki-formant/store';
 import { searchResponse } from 'wiki-formant/wiki-tools';
 import { isReservedSlug, parsePath } from '@/lib/path';
 import { store, toWikiPage, withAuthor, withAuthors, deletePage, findDeletion, restoreRevision, resolveBlockData, loadPageHistory, getCategoryPages, revalidatePage, pageTag, routeTags, CORPUS_TAG, WIKI_READ, type StoredRow } from '@/lib/wiki';
-import { blockIssues, validateBlocks } from '@/lib/block-utils';
+import { blockIssues, leafBlocks, validateBlocks } from '@/lib/block-utils';
 import { describeBlockIssues } from 'wiki-formant/validation';
 import { blocksToMarkdown } from '@/lib/markdown';
 import { markdownDocument } from 'wiki-formant/markdown';
@@ -30,8 +30,15 @@ type PathParams = { path?: string[] };
  */
 const LISTING = { ...CACHE.short, ...routeTags(CORPUS_TAG) };
 
-/** A markdown twin's own edge window, and the tag a save expires. */
-const twinHeaders = (tag: string) => ({ ...CACHE.medium, ...routeTags(tag) });
+/**
+ * A markdown twin: its own edge window, the tag a save expires, and an ETag off
+ * the text. A page list, a feed and an event's "now on" change with no save of
+ * the page that holds them, so a tag off the row would answer 304 to an agent
+ * whose copy has the old ones. `updated` is the Last-Modified, null for a page
+ * with one of those, since it could only date the save.
+ */
+const twinResponse = (request: NextRequest, text: string, tag: string, updated: Date | null) =>
+  markdownResponse(request, { seed: [text], updated, headers: { ...CACHE.medium, ...routeTags(tag) } }, () => text);
 
 const LOCKED_VERB = { edit: 'edited', restore: 'modified' } as const;
 
@@ -188,11 +195,9 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
         pages.length && `## Pages\n\n${pages.map(p => link(p.title, pageUrl(p.tagPath, p.slug))).join('\n')}`,
       ].filter(Boolean).join('\n\n');
       const title = tagLabel(parsed.tagPath.split('/'));
-      return markdownResponse(
-        request,
-        { seed: [parsed.tagPath, pages.length, updated], updated, headers: twinHeaders(pageTag(parsed.tagPath)) },
-        () => markdownDocument({ title, url: `${SITE_URL}/${parsed.tagPath}`, updated, license: WIKI_LICENSE }, body),
-      );
+      const text = markdownDocument({ title, url: `${SITE_URL}/${parsed.tagPath}`, updated, license: WIKI_LICENSE }, body);
+      // No Last-Modified: a page deleted from the listing leaves its newest date where it was, or earlier.
+      return twinResponse(request, text, pageTag(parsed.tagPath), null);
     }
 
     // The one 404 that is worth caching: a missing page is a hot path for crawlers.
@@ -205,15 +210,14 @@ export async function GET(request: NextRequest, context: RouteContext<PathParams
     // two formats by Accept, so both answers carry `Vary: Accept`, or a shared
     // cache hands one client the other's.
     if (mdSuffix || wantsMarkdown(request)) {
-      return markdownResponse(
-        request,
-        { seed: [page.tagPath, page.slug, page.version, page.updatedAt], updated: page.updatedAt, headers: twinHeaders(pageTag(page.tagPath, page.slug)) },
-        // `last_verified` is the freshness signal an agent actually needs, so it rides in the frontmatter.
-        async () => markdownDocument(
-          { title: page.title, url: pageUrl(page.tagPath, page.slug), updated: page.updatedAt, lastVerified: page.lastVerifiedAt, license: WIKI_LICENSE, extra: { version: page.version } },
-          blocksToMarkdown(await resolveBlockData(page.content ?? [])),
-        ),
+      const content = await resolveBlockData(page.content ?? []);
+      const projected = leafBlocks(content).some(b => b.type === 'list' || b.type === 'rssFeed' || b.type === 'events');
+      // `last_verified` is the freshness signal an agent actually needs, so it rides in the frontmatter.
+      const text = markdownDocument(
+        { title: page.title, url: pageUrl(page.tagPath, page.slug), updated: page.updatedAt, lastVerified: page.lastVerifiedAt, license: WIKI_LICENSE, extra: { version: page.version } },
+        blocksToMarkdown(content),
       );
+      return twinResponse(request, text, pageTag(page.tagPath, page.slug), projected ? null : page.updatedAt);
     }
 
     return cachedJson(page, { ...CACHE.short, ...VARY_ACCEPT, ...routeTags(pageTag(page.tagPath, page.slug)), 'Last-Modified': page.updatedAt.toUTCString() });
