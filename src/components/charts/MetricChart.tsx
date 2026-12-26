@@ -9,6 +9,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { TimeChart, formatChartValue, stepDecimals, type ChartAggregate, type ChartRange, type ChartStep, type ChartView } from 'wiki-formant/chart';
+import { formatDay } from 'wiki-formant/freshness';
 import { cn } from '@/lib/utils';
 import { eventMarkers, type NetworkEvent } from '@/lib/radix/events';
 import { changeOnMean } from '@/lib/radix/metrics';
@@ -20,7 +21,7 @@ type Point<K extends string> = { time: number } & Record<K, number | null>;
 
 const STEPS: ChartStep[] = ['day', 'week', 'month'];
 
-const shortDay = (time: number) => new Date(time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const shortDay = (time: number) => formatDay(time * 1000, { locale: 'en-GB' });
 
 // The query string as an external store. Nothing subscribes: the page writes it with
 // replaceState, which fires no event, and only the first client read opens a view.

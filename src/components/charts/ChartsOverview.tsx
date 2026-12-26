@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowLeftRight, BarChart3, CircleDollarSign, Layers, Lock, Newspaper, Server } from 'lucide-react';
+import { formatDay } from 'wiki-formant/freshness';
 import { EmptyState, JsonLd } from 'wiki-formant/react-server';
 import { getNetworkStats, type NetworkStats } from '@/lib/radix/network';
 import { getDexStats, getTopTokens, type TokenSummary } from '@/lib/radix/tokens';
@@ -35,7 +36,7 @@ const STAKING_METRICS: Metric<Exclude<keyof WeeklyPoint, 'time'>>[] = [
   { key: 'nakamoto', label: 'Validators holding a third' },
 ];
 
-const shortDay = (time: number) => new Date(time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const shortDay = (time: number) => formatDay(time * 1000, { locale: 'en-GB', year: undefined });
 
 function statCards(stats: NetworkStats | null, xrd: TokenSummary | undefined, days: LedgerDayPoint[]): Stat[] {
   const day = days.at(-1);

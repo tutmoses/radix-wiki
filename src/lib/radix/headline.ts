@@ -2,6 +2,7 @@
 //
 // Puts the last day's transactions and the $XRD price on the card, from the same cached reads the page uses.
 
+import { formatDay } from 'wiki-formant/freshness';
 import { getLedgerDays } from './activity';
 import { getTopTokens } from './tokens';
 import { XRD_ADDRESS } from './config';
@@ -16,7 +17,7 @@ export async function chartsHeadline(): Promise<string | null> {
   const last = days?.at(-1);
   if (days && last) {
     const change = changeOnMean(days.map(d => d.transactions), 30);
-    const day = new Date(last.time * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const day = formatDay(last.time * 1000, { locale: 'en-GB', month: 'long', year: undefined });
     parts.push(`${last.transactions.toLocaleString('en-US')} transactions on ${day}${isFinite(change) ? `, ${pct(change)} on the 30-day average` : ''}.`);
   }
   const xrd = tokens?.find(t => t.address === XRD_ADDRESS);

@@ -25,7 +25,7 @@ import { AGO, useNow } from '@/lib/now';
 import { findTagByPath, isWithin } from '@/lib/tags';
 import type { SharedFacet } from '@/lib/taxonomy';
 import { freshnessBanner, relativeTime } from 'wiki-formant/freshness';
-import { ArticleMeta, CategoryListing, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
+import { ArticleMeta, CategoryListing, PageWithInfobox, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
 import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
@@ -144,14 +144,6 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
   const infobox = findInfobox(content);
   const mainBlocks = infobox ? content.filter(b => b.type !== 'infobox') : content;
 
-  const mainContent = (
-    <>
-      <BlockRenderer content={mainBlocks} />
-      <div className="row justify-center"><Link href="/contents"><Button variant="secondary" size="lg">Browse Content</Button></Link></div>
-      {page && <PageMeta page={page} />}
-    </>
-  );
-
   return (
     <div className="stack">
       <RailHeadings headings={headings} />
@@ -160,14 +152,13 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
         <h1 className="sr-only">Radix ($XRD) – The Radix DLT Crypto Wiki</h1>
       </Banner>
       <NewsTicker items={news} />
-      {infobox && infoboxHasContent(infobox) ? (
-        <div className="page-with-infobox">
-          <div className="page-main-content stack">{mainContent}</div>
-          <InfoboxSidebar block={infobox} title={SITE_NAME} />
+      <PageWithInfobox infobox={infobox && infoboxHasContent(infobox) && <InfoboxSidebar block={infobox} title={SITE_NAME} />}>
+        <div className="stack">
+          <BlockRenderer content={mainBlocks} />
+          <div className="row justify-center"><Link href="/contents"><Button variant="secondary" size="lg">Browse Content</Button></Link></div>
+          {page && <PageMeta page={page} />}
         </div>
-      ) : (
-        mainContent
-      )}
+      </PageWithInfobox>
     </div>
   );
 }
@@ -302,18 +293,6 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
   // A category's section index sits where a table of contents sits: after the
   // lead, before the body, so a long hub does not park it below everything else.
   const leadEnd = mainBlocks.findIndex(b => b.type === 'content') + 1;
-  const main = (
-    <div className="page-main-content stack">
-      {sections ? (
-        <>
-          <BlockRenderer content={mainBlocks.slice(0, leadEnd)} />
-          {sections}
-          <BlockRenderer content={mainBlocks.slice(leadEnd)} />
-        </>
-      ) : <BlockRenderer content={mainBlocks} />}
-      {!listing && tail}
-    </div>
-  );
 
   return (
     <article className="stack">
@@ -326,21 +305,29 @@ function PageViewContent({ page, related, series, news, sections, listing, nowMs
         <h1 id={slugifyHeading(page.title)}>{page.title}</h1>
       </Banner>
       <NewsTicker items={news} />
-      {showInfobox ? (
-        <div className="page-with-infobox">
-          {main}
-          <InfoboxSidebar block={infobox ?? { id: '__infobox__', type: 'infobox', blocks: [] }} title={page.title} metadata={page.metadata} tagPath={page.tagPath} series={series}>
-            {/* An Ideas card's progress, deadline and roles, under its facts. */}
-            {isWithin(page.tagPath, 'ideas') && (
-              <>
-                <CardProgress progress={checklistProgress(page.content)} long />
-                {isOverdue(page.metadata, nowMs) && <span className="text-error text-small">Past its target date</span>}
-                <ClaimRoles page={page} />
-              </>
-            )}
-          </InfoboxSidebar>
+      <PageWithInfobox infobox={showInfobox && (
+        <InfoboxSidebar block={infobox ?? { id: '__infobox__', type: 'infobox', blocks: [] }} title={page.title} metadata={page.metadata} tagPath={page.tagPath} series={series}>
+          {/* An Ideas card's progress, deadline and roles, under its facts. */}
+          {isWithin(page.tagPath, 'ideas') && (
+            <>
+              <CardProgress progress={checklistProgress(page.content)} long />
+              {isOverdue(page.metadata, nowMs) && <span className="text-error text-small">Past its target date</span>}
+              <ClaimRoles page={page} />
+            </>
+          )}
+        </InfoboxSidebar>
+      )}>
+        <div className="stack">
+          {sections ? (
+            <>
+              <BlockRenderer content={mainBlocks.slice(0, leadEnd)} />
+              {sections}
+              <BlockRenderer content={mainBlocks.slice(leadEnd)} />
+            </>
+          ) : <BlockRenderer content={mainBlocks} />}
+          {!listing && tail}
         </div>
-      ) : main}
+      </PageWithInfobox>
       {/* Full width, not nested in the article column: a card grid and a facet
           rail don't fit beside an infobox. */}
       {listing && <>{listing}<div className="stack">{tail}</div></>}
