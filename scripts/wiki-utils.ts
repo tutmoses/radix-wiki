@@ -4,15 +4,13 @@
 // the seeds make. The client, the store and the revision write are the
 // package's.
 
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { assertLinkShapes, content, infobox, readPage, storeFor, uid, withClient, writeRevision as revision, type RevisionOptions, type ScriptClient } from 'wiki-formant/scripts';
 import type { WikiPageRow } from 'wiki-formant/store';
+import { isLockedPage } from '../src/lib/locked-pages.ts';
 
-export { content, infobox, readPage, storeFor, uid, withClient };
+export { content, infobox, isLockedPage, readPage, storeFor, uid, withClient };
 
 export const AUTHOR_ID = 'cmk5t48vx0000005zc5se4dqz';
-const ROOT = resolve(import.meta.dirname, '..');
 
 export const esc = (s: unknown): string => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** "WikiPage".metadata is jsonb; every caller wants an object. */
@@ -63,16 +61,6 @@ export function delta(now: number | null | undefined, was: number | null | undef
   return percent ? `${sign}${((mag / Math.abs(was)) * 100).toFixed(1)}%` : `${sign}${compact(mag)}`;
 }
 
-/**
- * The pages no script may write. `src/lib/tags.ts` guards the API path; a
- * direct-DB script bypasses it, so it reads the same literal from the source,
- * which a `node` run cannot import through the app's `@/` alias.
- */
-const LOCKED_PAGES = new Set(
-  [...(readFileSync(resolve(ROOT, 'src/lib/tags.ts'), 'utf8').match(/LOCKED_PAGES\s*=\s*new Set\(\[([^\]]*)\]/)?.[1] ?? '').matchAll(/['"`]([^'"`]+)['"`]/g)].map(m => m[1]!),
-);
-export const isLockedPage = (tagPath: string, slug: string): boolean => LOCKED_PAGES.has(`${tagPath}/${slug}`);
-
 type Page = WikiPageRow<{ id: string; type: string }>;
 type Blocks = Page['content'];
 
@@ -122,7 +110,7 @@ export async function insertPages(
     for (const page of pages) {
       const tagPath = page.tagPath || defaultTagPath;
       if (isLockedPage(tagPath, page.slug)) {
-        console.warn(`SKIP ${tagPath}/${page.slug} — locked page (LOCKED_PAGES in src/lib/tags.ts)`);
+        console.warn(`SKIP ${tagPath}/${page.slug} — locked page (src/lib/locked-pages.ts)`);
         skipped++;
         continue;
       }

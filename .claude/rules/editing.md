@@ -4,7 +4,7 @@ How a script creates or edits a page in radix.wiki's production database.
 
 ## Seeding Wiki Pages
 
-To create pages programmatically (bypassing API auth), write `scripts/seed-<name>.ts` with a `pages` array and pass it to `insertPages(pages, defaultTagPath, revisionMessage)` from `scripts/wiki-utils.ts`. It checks existence per page (idempotent), honours `LOCKED_PAGES`, and writes each page and its first revision through the store. The scripts that stay are `wiki-utils.ts` (this wiki's helpers over `wiki-formant/scripts`) and `seed-infographics.mjs` (the deploy the infographics routine calls every time); every other `seed-*` is deleted once its page is verified.
+To create pages programmatically (bypassing API auth), write `scripts/seed-<name>.ts` with a `pages` array and pass it to `insertPages(pages, defaultTagPath, revisionMessage)` from `scripts/wiki-utils.ts`. It checks existence per page (idempotent), honours the locked pages, and writes each page and its first revision through the store. The scripts that stay are `wiki-utils.ts` (this wiki's helpers over `wiki-formant/scripts`) and `seed-infographics.mjs` (the deploy the infographics routine calls every time); every other `seed-*` is deleted once its page is verified.
 
 ```javascript
 import { content, infobox, insertPages } from './wiki-utils.ts';
@@ -77,7 +77,7 @@ await withClient(async (client) => {
 
 ### Non-negotiables
 - **Inspect the DB first, not the live page.** The live site serves ISR/CDN cache (`revalidate = 86400`; `withClient` invalidates the `wiki` tag after a run that wrote, and the first visit after that still gets the stale copy), so a browser load or `WebFetch` can show content the DB has already moved past — and `wiki-sweep` may have applied your fix hours ago. `readPage` (or `/api/wiki/<tagPath>/<slug>/history`) before planning any edit.
-- **Respect `LOCKED_PAGES`.** `isLockedPage()` in `src/lib/tags.ts` only guards the app/API write path; a direct-DB script bypasses it silently. `insertPages()` calls it for you; **update scripts must call it themselves**.
+- **Respect the locked pages.** `isLockedPage()` in `src/lib/locked-pages.ts` only guards the app/API write path; a direct-DB script bypasses it silently. `insertPages()` calls it for you; **update scripts must call it themselves**.
 - **Every content change writes a revision.** `writeRevision` does it; pass `change` ∈ `major`/`minor`/`patch` and a `message`. An unaudited edit is invisible in history.
 - **Idempotency guard before the write.** Check for a sentinel the edit introduces and exit clean if it's there. The guard makes an accidental second run harmless; it is not a reason to keep the script.
 - **`--dry-run` on anything non-trivial**, printing the before/after version and what would change.

@@ -2,6 +2,7 @@
 
 import type { MetadataKeyDefinition as FormantMetadataKey } from 'wiki-formant/taxonomy';
 import { createTree, type WikiNode } from 'wiki-formant/tree';
+import { isLockedPage } from '@/lib/locked-pages';
 import { categoryLabel } from '@/lib/utils';
 
 /** The shared definition plus this wiki's two extra key types and its `required` flag. */
@@ -171,8 +172,6 @@ const AUTHOR_ONLY_PATHS = new Set(['blog']);
 // Ideas are shared work items on a board, not authored articles: whoever files a
 // card does not own it, so any editor may retire one the way any editor may move it.
 export const SHARED_PATHS = new Set(['ideas']);
-const LOCKED_PAGES = new Set(['ecosystem/radix-namespace','ecosystem/xrd-domains']);
-export const isLockedPage = (tagPath: string, slug: string): boolean => LOCKED_PAGES.has(`${tagPath}/${slug}`);
 
 /** `tagPath` is `under` or nested beneath it, matched by whole segment: `ecosystem` does not take `ecosystem-news`. */
 export const isWithin = (tagPath: string, under: string): boolean =>
