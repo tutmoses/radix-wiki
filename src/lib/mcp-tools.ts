@@ -25,6 +25,7 @@ import { SITE_URL } from '@/lib/site';
 import { WIKI_READ, toWikiPage, authorsOf } from '@/lib/wiki';
 import { corpusSections } from '@/lib/llms';
 import { TAG_TREE, SHARED_PATHS, getMetadataKeys, xrdGates } from '@/lib/tags';
+import { rootArticle } from '@/lib/static-pages';
 import { categoryLabel } from '@/lib/utils';
 import { BLOCK_SCHEMA } from '@/lib/block-utils';
 import { REQUEST_BODY_MAX, UPLOAD } from '@/lib/api';
@@ -64,6 +65,11 @@ const ideasOptions = (key: string) =>
 export const TOOLS: McpToolSpec[] = [
   ...wikiReadTools({
     ...WIKI_READ,
+    // The legal pages and Latest News are served at the root, so an agent asks for `news` or `about`.
+    store: { ...WIKI_READ.store, get: (tagPath, slug) => {
+      const { tagPath: at, slug: name } = rootArticle(tagPath, slug);
+      return WIKI_READ.store.get(at, name);
+    } },
     tree: TAG_TREE,
     corpusTitle: 'Radix Wiki — Full Content',
     onSearch: (request, query, results) => trackSearch(request.headers, query, results, MCP_SURFACE),

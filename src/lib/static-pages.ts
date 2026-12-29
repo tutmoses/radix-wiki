@@ -59,4 +59,13 @@ export const ROOT_ARTICLES = new Map([
   ['acceptable-use', 'contents/resources/legal/acceptable-use-policy'],
   ['news', `${NEWS_PAGE.tagPath}/${NEWS_PAGE.slug}`],
 ]);
+
+/** Where a page is stored, given its tag path and slug or the root address that serves it. */
+export function rootArticle(tagPath: string, slug: string): { tagPath: string; slug: string } {
+  const path = tagPath ? undefined : ROOT_ARTICLES.get(slug);
+  if (!path) return { tagPath, slug };
+  const cut = path.lastIndexOf('/');
+  return { tagPath: path.slice(0, cut), slug: path.slice(cut + 1) };
+}
+
 export const ROOT_ADDRESS = new Map([...ROOT_ARTICLES].map(([short, path]) => [path, short]));
