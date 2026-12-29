@@ -258,8 +258,8 @@ async function _fetchTokenHolders(address: string): Promise<TokenHolders> {
 export const getTokenHolders = chartsCache('radix-token-holders-v3', TOKEN_REVALIDATE, _fetchTokenHolders);
 
 interface DexStats {
-  /** Ociswap only: CaviarNine, DefiPlaza, Surge and Astrolescent are not in these figures. */
-  volume7dXrd: number;
+  /** Ociswap only: CaviarNine, DefiPlaza, Surge and Astrolescent are not in these figures. Null for a week it misprices. */
+  volume7dXrd: number | null;
   swaps7d: number;
   tvlXrd: number;
   newPools7d: number;
@@ -281,10 +281,10 @@ async function _fetchDexStats(): Promise<DexStats> {
   if (!d) throw new Error('OciSwap did not answer /statistics');
   // $XRD-denominated throughout: the native unit needs no price oracle to be true later.
   // A week's volume above the 24B maximum supply is Ociswap mispricing a pool, not trade.
-  // NaN serialises as null.
+  // Null rather than NaN, which the cache hands back as null while the type still says number.
   const volume = num(d.volume?.xrd?.['7d']);
   return {
-    volume7dXrd: volume > XRD_MAX_SUPPLY ? NaN : volume,
+    volume7dXrd: volume > XRD_MAX_SUPPLY ? null : volume,
     swaps7d: num(d.event_counts?.swap?.['7d']),
     tvlXrd: num(d.total_value_locked?.xrd?.now),
     newPools7d: num(d.event_counts?.instantiate_pool?.['7d']),

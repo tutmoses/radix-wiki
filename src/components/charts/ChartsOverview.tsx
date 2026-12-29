@@ -184,7 +184,7 @@ export default async function ChartsOverview() {
       <Section id="dex" title="OciSwap this week">
         {dex ? (
           <StatGrid stats={[
-            { icon: ArrowLeftRight, value: isFinite(dex.volume7dXrd) ? formatXrd(dex.volume7dXrd) : '—', label: 'Volume, last 7 days' },
+            { icon: ArrowLeftRight, value: formatXrd(dex.volume7dXrd ?? undefined), label: 'Volume, last 7 days' },
             { icon: BarChart3, value: dex.swaps7d.toLocaleString('en-US'), label: 'Swaps, last 7 days' },
             { icon: Lock, value: formatXrd(dex.tvlXrd), label: 'Value locked' },
             { icon: Layers, value: dex.newPools7d.toLocaleString('en-US'), label: 'Pools opened, last 7 days' },
