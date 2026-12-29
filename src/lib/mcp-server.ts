@@ -17,14 +17,15 @@ import { followNote } from 'wiki-formant/social';
 import { MCP_RATE_LIMIT, MCP_RATE_LIMIT_TEXT } from 'wiki-formant/rate-limit';
 import { buildLlmsTxt } from '@/lib/llms';
 import { boardColumns } from '@/lib/tags';
-import { getIdeasPages } from '@/lib/wiki';
+import { parsePath } from '@/lib/path';
+import { getIdeasPages, loadPageHistory } from '@/lib/wiki';
 import { TOOLS, SERVER_INFO } from '@/lib/mcp-tools';
 import { getLedgerDayRows, parseDayRange } from '@/lib/radix/activity';
 import { trackMcpCall } from '@/lib/track';
 import { assigneeName } from '@/lib/assignee';
 import { uploadImage } from '@/lib/upload';
 import type { IdeasPage } from '@/types';
-import { McpToolError, readArgs, type McpServerConfig, type McpPrompt, type McpResource, type ToolContext } from 'wiki-formant/mcp';
+import { McpToolError, readArgs, withAdjustments, type McpServerConfig, type McpPrompt, type McpResource, type McpTool, type ToolContext } from 'wiki-formant/mcp';
 
 const INSTRUCTIONS = [
   'Community-maintained knowledge base for Radix DLT, the layer-1 with linear scalability and asset-oriented smart contracts.',
@@ -119,6 +120,32 @@ async function get_ideas_board(raw: Record<string, unknown>) {
 
 /** A page's path segments as the REST route reads them, from the path or a pasted URL of it. */
 const segmentsOf = (raw: string) => raw.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0]!.split('/').filter(Boolean);
+
+const liveHistory = TOOLS.find(t => t.name === 'get_page_history')!.handler!;
+
+/**
+ * A page's history as the shared tool reads it or, where the page was deleted,
+ * the one its deletion kept, which only this wiki has: its revisions are what
+ * restore_revision brings the page back as.
+ */
+async function get_page_history(raw: Record<string, unknown>, context: ToolContext) {
+  try {
+    return await liveHistory(raw, context);
+  } catch (miss) {
+    const args = readArgs(raw);
+    const parsed = parsePath(segmentsOf(args.str('path') || `${args.str('tagPath')}/${args.str('slug')}`), 'api');
+    const history = miss instanceof McpToolError && parsed.type === 'page' ? await loadPageHistory(parsed.tagPath, parsed.slug) : null;
+    if (!history?.deleted) throw miss;
+    const { deleted, currentVersion, revisions } = history;
+    return withAdjustments(args, {
+      path: `${parsed.tagPath}/${parsed.slug}`,
+      deleted: { at: deleted.at, by: deleted.by?.displayName ?? null },
+      note: 'This page was deleted. restore_revision with any of these ids brings it back as that revision had it.',
+      currentVersion,
+      revisions: revisions.slice(0, args.num('limit', 20, 1, 100)).map(({ pageId: _, authorId: __, author, ...r }) => ({ ...r, author: author?.displayName ?? null })),
+    });
+  }
+}
 
 // ========== WRITE HANDLERS ==========
 //
@@ -256,10 +283,9 @@ async function get_network_activity(raw: Record<string, unknown>) {
 
 // ========== WIRING ==========
 
-type Handler = (args: Record<string, unknown>) => Promise<unknown>;
-
 export function serverConfig(request: Request): McpServerConfig {
-  const handlers: Record<string, Handler> = {
+  const handlers: Record<string, McpTool['handler']> = {
+    get_page_history,
     get_ideas_board,
     get_network_activity,
     create_page: args => create_page(args, request),
@@ -272,7 +298,7 @@ export function serverConfig(request: Request): McpServerConfig {
     serverInfo: SERVER_INFO,
     instructions: INSTRUCTIONS,
     // Spread, not rebuilt: send_feedback carries the recorder failed calls are filed through.
-    tools: TOOLS.map(tool => ({ ...tool, handler: tool.handler ?? handlers[tool.name]! })),
+    tools: TOOLS.map(tool => ({ ...tool, handler: handlers[tool.name] ?? tool.handler! })),
     resources: RESOURCES,
     prompts: PROMPTS,
     answer: { tool: 'search_wiki', argument: 'query' },
