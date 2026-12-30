@@ -611,6 +611,34 @@ function packageCode() {
   return { W, H, title: 'What a Package Stores', tag: 'SCRYPTO PACKAGES', note: 'radixdlt-scrypto · package/substates.rs, package.rs, wasm/prepare.rs', body: b };
 }
 
+// How Gateway v2 stores the ledger, for its ecosystem page. From Temperature Check 8
+// (consultation.mountain-top.live/tc/8) and the page's own account of it.
+function gatewayV2() {
+  const W = 760, L = 48, R = W - L, w = R - L;
+  let b = paras(L, 150, 'The Gateway is the API that wallets, dApps and explorers read the Radix ledger through. Gateway v2, written in Rust, moves the ledger\'s older history into public archives.', 93, { size: 14, lh: 21, fill: C.text2 });
+  const top = 212, cw = (w - 14) / 2, ch = 108, fx = L + cw + 14;
+  b += card(L, top, w, 62);
+  b += t(L + 20, top + 27, 'Wallets, dApps and explorers', { size: 16, w: 700, fill: C.text });
+  b += t(L + 20, top + 47, 'They keep the Gateway API they use now, v1.10.7.', { size: 14, fill: C.text2 });
+  const gy = top + 62 + 34;
+  b += down(W / 2, top + 64, gy - 3);
+  b += `<rect x="${L}" y="${gy}" width="${w}" height="44" rx="8" fill="${C.oTint}" stroke="${C.jupiter}" stroke-width="1"/>`;
+  b += t(W / 2, gy + 28, 'Gateway v2', { size: 16, w: 700, fill: C.text, anchor: 'middle' });
+  const y = gy + 44 + 34;
+  b += down(L + cw / 2, gy + 46, y - 3, C.getaway);
+  b += down(fx + cw / 2, gy + 46, y - 3);
+  b += card(L, y, cw, ch, true);
+  b += t(L + 18, y + 30, 'Recent data', { size: 16, w: 700, fill: C.getaway });
+  b += paras(L + 18, y + 56, 'Kept in the Gateway\'s own database.', 40, { size: 14, lh: 20, fill: C.text2 });
+  b += card(fx, y, cw, ch);
+  b += t(fx + 18, y + 30, 'Older history', { size: 16, w: 700, fill: C.xrd });
+  b += paras(fx + 18, y + 56, 'Published as archives on object storage, which anyone can download.', 40, { size: 14, lh: 20, fill: C.text2 });
+  const ny = y + ch + 32;
+  b += paras(L, ny, 'In the operator\'s test, a full copy of mainnet made a database of about 531 GB. The Radix Foundation\'s request for proposals had put it at about 2.1 TB.', 90, { size: 14, lh: 19, fill: C.muted });
+  const H = ny + 19 + 72;
+  return { W, H, title: 'How Gateway v2 Stores History', tag: 'RADIX GATEWAY', note: 'Temperature Check 8 · consultation.mountain-top.live/tc/8', body: b };
+}
+
 // ============================ render ========================================
 // scripts/seed-infographics.mjs embeds these through `svgOf`, so the page carries what this file draws.
 export const GRAPHICS = [
@@ -626,6 +654,7 @@ export const GRAPHICS = [
   { file: '11-token-company-flows', build: tokenCompanyFlows },
   { file: '12-pq-quorum', build: pqQuorum },
   { file: '13-package-code', build: packageCode },
+  { file: '14-gateway-v2', build: gatewayV2 },
 ];
 
 /** The finished SVG of one graphic, with the dimensions `renderPngs` takes. */

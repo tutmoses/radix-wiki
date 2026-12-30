@@ -58,6 +58,9 @@ const SPECS = [
   { file: '13-package-code', marker: 'package-code', heading: 'What a Package Stores',
     tagPath: 'contents/tech/core-concepts', slug: 'blueprints-and-packages', after: 'id="what-a-package-holds"',
     caption: 'Publishing a package puts its code on the ledger twice, as uploaded and with metering added, beside its definitions, schemas, royalties and dependencies.' },
+  { file: '14-gateway-v2', marker: 'gateway-v2-storage', heading: 'How Gateway v2 Stores History',
+    tagPath: 'ecosystem', slug: 'gateway-v2', after: '<h2>Introduction</h2>',
+    caption: 'Gateway v2 keeps recent data in its own database and publishes older history as archives anyone can download.' },
   ...[
     { file: '05-hyperscale-layers', marker: 'hyperscale-layers', heading: 'Three Layers, One Clock', after: 'id="how-it-works"',
       caption: 'hyperscale-rs runs three consensus mechanisms: the beacon chain assigns committees, each shard orders its own transactions, and execution is voted on separately.' },
