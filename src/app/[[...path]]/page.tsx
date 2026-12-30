@@ -419,7 +419,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     // `wiki-formant/category`, the view miow's wikis draw too.
     const { sections: subcategories, listing } = await categoryView(
       { tree: TAG_TREE, taxonomy, pages: { list: (t, { sort, limit }) => getCategoryPages(t, sort, limit), subtree: getSubtreeRefs } },
-      parsed.tagPath, query,
+      parsed.tagPath, query, { href: pagePath },
     );
     // A hub article heads its own category, so the pointer to a main article
     // elsewhere is only for the categories that don't have one.
