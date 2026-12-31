@@ -6,6 +6,7 @@ import { describe } from 'wiki-formant/metadata';
 import { hashStr, seededRandom } from 'wiki-formant/seeded';
 import { SITE_URL } from '@/lib/site';
 import { ROOT_ADDRESS } from '@/lib/static-pages';
+import type { PageMetadata } from '@/types';
 import { conflictOf, type ReloadReason } from 'wiki-formant/save';
 import { SIGN_IN_UNAVAILABLE } from 'wiki-formant/http';
 
@@ -49,6 +50,16 @@ export function pageBase(tagPath: string, slug: string): string {
  *  (llms.txt family, MCP rows, sitemap, blog.xml) goes through here. */
 export function pageUrl(tagPath: string, slug: string): string {
   return `${SITE_URL}${pagePath(tagPath, slug)}`;
+}
+
+/**
+ * When a page was published: a blog post's own `metadata.date` ("2026-08-02" or
+ * "2026/03/15"), else the day its row was made. Anywhere else `date` is the day
+ * of the event the page is about.
+ */
+export function publishedAt({ tagPath, metadata, createdAt }: { tagPath: string; metadata: unknown; createdAt: Date | string }): Date {
+  const stated = tagPath === 'blog' ? new Date((metadata as PageMetadata).date?.replace(/\//g, '-') ?? '') : null;
+  return stated && !isNaN(stated.getTime()) ? stated : new Date(createdAt);
 }
 
 /** A JSON body sent from the browser to one of the wiki's own routes. */

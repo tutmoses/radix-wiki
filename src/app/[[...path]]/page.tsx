@@ -31,7 +31,7 @@ const HistoryView = dynamic(() => import('@/components/HistoryView'), { loading:
 const SearchView = dynamic(() => import('@/components/SearchView'), { loading: () => <PageSkeleton /> });
 const MaintenanceView = dynamic(() => import('@/components/MaintenanceView'), { loading: () => <PageSkeleton /> });
 const SiteStats = dynamic(() => import('@/components/SiteStats'), { loading: () => <PageSkeleton /> });
-import { pageDescription, pagePath, pageUrl } from '@/lib/utils';
+import { pageDescription, pagePath, pageUrl, publishedAt } from '@/lib/utils';
 import { slugifyHeading } from 'wiki-formant/headings';
 import { CARD, SITE_DESCRIPTION, SITE_NAME, SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
 import { ogMetadata } from '@/lib/og';
@@ -47,7 +47,8 @@ export async function generateStaticParams() {
   return [
     { path: [] },
     ...categories.map(p => ({ path: p.split('/') })),
-    ...pages.filter(p => p.tagPath && p.slug).map(p => ({ path: [...p.tagPath.split('/'), p.slug] })),
+    // At the address each is served at: a root article's is its short one.
+    ...pages.filter(p => p.tagPath && p.slug).map(p => ({ path: pagePath(p.tagPath, p.slug).slice(1).split('/') })),
   ];
 }
 
@@ -62,6 +63,9 @@ export const revalidate = 86400;
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const NOINDEX_ROBOTS = { index: false, follow: true, googleBot: { index: false, follow: true } } as const;
+
+/** A hidden path is the wiki's back office: its pages keep their URLs, and neither the sitemap nor a search engine lists them. */
+const isHidden = (tagPath: string | undefined) => !!tagPath && TAG_TREE.resolve(tagPath).hidden;
 
 /** The layout's title template appends this; `placedTitle` counts it. */
 const TITLE_SUFFIX = ` | ${SITE_NAME}`;
@@ -120,6 +124,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         // Every category has a twin: its hub article, or else its listing.
         markdownTwin: true,
       }),
+      // A category's editor opens on the category's own route.
+      ...((parsed.suffix === 'edit' || isHidden(parsed.tagPath)) && { robots: NOINDEX_ROBOTS }),
     };
   }
 
@@ -175,7 +181,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title, description, url: canonical, type: 'article',
       tagPath: page?.tagPath, banner: page?.bannerImage,
       article: {
-        ...(page?.createdAt && { publishedTime: new Date(page.createdAt).toISOString() }),
+        ...(page?.createdAt && { publishedTime: publishedAt(page).toISOString() }),
         ...(page?.updatedAt && { modifiedTime: new Date(page.updatedAt).toISOString() }),
         ...(sectionName && { section: sectionName }),
         ...(page?.tagPath && { tags: page.tagPath.split('/') }),
@@ -184,6 +190,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       // find the clean-text variant without having read llms.txt first.
       markdownTwin: !!page,
     }),
+    ...(isHidden(page?.tagPath) && { robots: NOINDEX_ROBOTS }),
   };
 }
 
@@ -237,7 +244,7 @@ function pageLd(page: WikiPage, url: string, titles: Record<string, string>) {
     url,
     description,
     image,
-    published: page.createdAt,
+    published: publishedAt(page),
     modified: page.updatedAt,
     // Name only — the wiki doesn't publish the displayName↔wallet mapping, so no
     // address identifier or explorer URL in structured data.

@@ -15,7 +15,7 @@
 
 import type { Block, AtomicBlock } from '@/types/blocks';
 import type { PageMetadata } from '@/types';
-import { pageUrl } from '@/lib/utils';
+import { pageUrl, publishedAt } from '@/lib/utils';
 import { cardUrl, describe } from 'wiki-formant/metadata';
 import { openingText } from 'wiki-formant/text';
 import { eventWhen, splitEvents, today } from 'wiki-formant/blocks';
@@ -29,13 +29,6 @@ import { pageTag } from '@/lib/wiki';
 import { leafBlocks } from '@/lib/block-utils';
 import { prisma } from '@/lib/prisma/client';
 import { RECAP_PREFIX, SERIES_SLUG, scoreline, type LedgerState } from '@/lib/week-in-review';
-
-/** Blog posts carry a `metadata.date` ("2026-08-02" or "2026/03/15"); fall back to the row's createdAt. */
-function publishedAt(metadata: unknown, createdAt: Date): Date {
-  const raw = (metadata as PageMetadata).date?.replace(/\//g, '-');
-  const parsed = raw ? new Date(raw) : null;
-  return parsed && !isNaN(parsed.getTime()) ? parsed : createdAt;
-}
 
 function renderAtomic(block: AtomicBlock): string {
   switch (block.type) {
@@ -119,10 +112,10 @@ export const blogFeed = (request: Request, channel: Omit<FeedChannel, 'copyright
 export async function datedPosts(where: Prisma.WikiPageWhereInput = {}) {
   const posts = await prisma.wikiPage.findMany({
     where: { ...where, tagPath: 'blog' },
-    select: { slug: true, title: true, content: true, metadata: true, createdAt: true },
+    select: { tagPath: true, slug: true, title: true, content: true, metadata: true, createdAt: true },
   });
   return posts
-    .map(p => ({ ...p, date: publishedAt(p.metadata, p.createdAt) }))
+    .map(p => ({ ...p, date: publishedAt(p) }))
     .sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 

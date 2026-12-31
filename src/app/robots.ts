@@ -15,7 +15,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: crawlerRules({
       allow: '/',
       disallow: [
-        '/api/auth', '/api/charts/', '/api/comments', '/api/cron/', '/api/passkey', '/api/resolve-map', '/api/upload', '/api/users/', '/api/view',
+        '/api/auth', '/api/charts/snapshot', '/api/comments', '/api/cron/', '/api/passkey', '/api/resolve-map', '/api/upload', '/api/users/', '/api/view',
         ...pageVariantDisallow,
       ],
       // The per-page wiki API behind every `.md` twin: open to agents, refused to
