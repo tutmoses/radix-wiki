@@ -1,6 +1,7 @@
 // src/lib/utils.ts
 
 import type { CSSProperties } from 'react';
+import { publishedDate } from 'wiki-formant/freshness';
 import { openingText } from 'wiki-formant/text';
 import { describe } from 'wiki-formant/metadata';
 import { hashStr, seededRandom } from 'wiki-formant/seeded';
@@ -52,14 +53,9 @@ export function pageUrl(tagPath: string, slug: string): string {
   return `${SITE_URL}${pagePath(tagPath, slug)}`;
 }
 
-/**
- * When a page was published: a blog post's own `metadata.date` ("2026-08-02" or
- * "2026/03/15"), else the day its row was made. Anywhere else `date` is the day
- * of the event the page is about.
- */
+/** When a page was published. A blog post states its day in `metadata.date`; anywhere else that is the day of the event the page is about. */
 export function publishedAt({ tagPath, metadata, createdAt }: { tagPath: string; metadata: unknown; createdAt: Date | string }): Date {
-  const stated = tagPath === 'blog' ? new Date((metadata as PageMetadata).date?.replace(/\//g, '-') ?? '') : null;
-  return stated && !isNaN(stated.getTime()) ? stated : new Date(createdAt);
+  return publishedDate(tagPath === 'blog' ? (metadata as PageMetadata).date : null, createdAt);
 }
 
 /** A JSON body sent from the browser to one of the wiki's own routes. */
