@@ -8,12 +8,15 @@ import { ROOT_ARTICLES, STATIC_PATH_TYPES } from '@/lib/static-pages';
 const SUFFIXES = ['edit', 'history'] as const;
 type Suffix = typeof SUFFIXES[number];
 
+/** New Page's address in a category, `/blog/new`: the missing page a signed-in reader may create, with no slug yet. */
+export const NEW_PAGE_SLUG = 'new';
+
 /**
- * A slug no page in `tagPath` can hold, because `parsePath` reads that URL as
- * something else: a mode suffix (`/blog/history` is the blog's history) or a
- * child category. Page creation treats it as taken.
+ * A slug no page in `tagPath` can hold, because its URL is something else: New
+ * Page, a mode suffix (`/blog/history` is the blog's history) or a child
+ * category. Page creation treats it as taken.
  */
-export const isReservedSlug = (tagPath: string, slug: string): boolean => reservedIn(TREE, tagPath, slug, SUFFIXES);
+export const isReservedSlug = (tagPath: string, slug: string): boolean => slug === NEW_PAGE_SLUG || reservedIn(TREE, tagPath, slug, SUFFIXES);
 
 type ParsedPath = {
   type: 'homepage' | 'category' | 'page' | 'history' | 'edit' | 'search' | 'maintenance' | 'stats' | 'invalid';

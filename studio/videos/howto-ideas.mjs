@@ -12,7 +12,7 @@ const BOARD = "/ideas";
 const TITLE = "Translate the staking guide into Spanish";
 
 export default async (ctx) => howto(ctx, {
-  title: "Use the Ideas board", path: BOARD, as: await ctx.data.account("Sam", { wallet: false }), warm: [`${BOARD}?new`, `${BOARD}/dao-stokenet-hosting`],
+  title: "Use the Ideas board", path: BOARD, as: await ctx.data.account("Sam", { wallet: false }), warm: [`${BOARD}/new`, `${BOARD}/dao-stokenet-hosting`],
   items: ["Read the board", "Add an idea and its deliverables", "Claim it", "Reply to it"],
 }, async (s) => {
   // ① Board

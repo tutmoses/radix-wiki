@@ -5,12 +5,12 @@ import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { EmptyState, JsonLd } from 'wiki-formant/react-server';
-import { parsePath } from '@/lib/path';
+import { NEW_PAGE_SLUG, parsePath } from '@/lib/path';
 import { getHomepage, getNews, getPage, getCategoryHub, getCategoryPages, getSubtreeRefs, getPageRef, getIdeasPages, getPageHistory, findDeletion, resolveBlockData, getSiblingPages, getTitleIndex } from '@/lib/wiki';
 import { getMaintenanceQueues } from '@/lib/maintenance';
 import { getSession } from '@/lib/auth';
 import { rankRelated, taxonomy } from '@/lib/taxonomy';
-import { categorySort, categoryView, sortControls } from 'wiki-formant/category';
+import { categoryView, type CategorySort } from 'wiki-formant/category';
 import { findTagByPath, getMainArticle, getSortOrder, isWithin, tagLabel, TAG_TREE } from '@/lib/tags';
 import { highlightBlocks } from '@/lib/highlight';
 import { tickerNews, type NewsItem } from '@/lib/news';
@@ -36,7 +36,7 @@ import { slugifyHeading } from 'wiki-formant/headings';
 import { CARD, SITE_DESCRIPTION, SITE_NAME, SITE_REFS, SITE_URL, WIKI_LICENSE } from '@/lib/site';
 import { ogMetadata } from '@/lib/og';
 import { articleType, aboutEntity, articleGraphProps, articleLearningProps, datasetLd } from '@/lib/entity-ld';
-import type { WikiPage } from '@/types';
+import type { CardPage, WikiPage } from '@/types';
 import { leafBlocks } from '@/lib/block-utils';
 
 export async function generateStaticParams() {
@@ -46,6 +46,10 @@ export async function generateStaticParams() {
 
   return [
     { path: [] },
+    // Listed so the build meets its query read and leaves every unlisted path
+    // rendering per request. Without one that does, Next caches those too, and a
+    // missing page, which reads the session, fails as static turned dynamic.
+    { path: [STATIC_PAGES.search!.path] },
     ...categories.map(p => ({ path: p.split('/') })),
     // At the address each is served at: a root article's is its short one.
     ...pages.filter(p => p.tagPath && p.slug).map(p => ({ path: pagePath(p.tagPath, p.slug).slice(1).split('/') })),
@@ -59,7 +63,6 @@ export const dynamicParams = true;
 // shorter revalidate pins the page back down.
 export const revalidate = 86400;
 
-// Facet keys are open-ended — a tag path's `select` metadata keys decide them.
 type Props = { params: Promise<{ path?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 const NOINDEX_ROBOTS = { index: false, follow: true, googleBot: { index: false, follow: true } } as const;
@@ -217,6 +220,19 @@ async function withProcessedContent(stored: WikiPage | null): Promise<WikiPage |
   return { ...page, content, metadata };
 }
 
+/**
+ * A page as its category lists it: what its card shows and its facets count. The
+ * rest of the row stays on the server, a routine's run `state` included.
+ */
+function cardPage({ id, title, slug, tagPath, bannerImage, updatedAt, metadata, snippet }: WikiPage): CardPage {
+  const shown = new Set(['status', ...taxonomy.facetKeys(tagPath).map(k => k.key)]);
+  return {
+    id, title, slug, tagPath, bannerImage, updatedAt,
+    snippet: metadata.excerpt || (snippet ?? null),
+    metadata: Object.fromEntries(Object.entries(metadata).filter(([k]) => shown.has(k))),
+  };
+}
+
 /** The top-level section a page files under: `article:section` and `articleSection` both. */
 function sectionOf(tagPath: string | null | undefined): string | undefined {
   const top = tagPath?.split('/')[0];
@@ -362,10 +378,11 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
 
   // `searchParams` is deliberately NOT awaited here. It is a dynamic API, and
   // touching it anywhere in this render marks the whole route dynamic, and every
-  // article re-renders from the database on every request. Three branches out of a
-  // dozen actually read a query string, so each awaits it for itself and the
-  // rest prerender. Any new `await searchParams` above a branch undoes this for
-  // the whole wiki; check `next build` still reports this route as SSG.
+  // article re-renders from the database on every request. Search and stats answer
+  // a query, so each awaits it for itself and the rest prerender; a category
+  // narrows and sorts in the browser (`Queried`). Any new `await searchParams`
+  // above a branch undoes this for the whole wiki; check `next build` still
+  // reports this route as SSG.
 
   if (parsed.type === 'invalid') notFound();
 
@@ -399,35 +416,27 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
       if (hub) return <PageView page={sanitizePage(hub)} tagPath={parsed.tagPath} slug="" isEditMode nowMs={nowMs} />;
     }
 
-    // The facet bar, the sort control and the A-Z index all live on this
-    // branch, so this is where the query string is read. See the note at the
-    // top of the render.
-    const query = await searchParams;
-
-    // `?new` is New Page: the editor for a page in this category, slug from its title.
-    if (query.new !== undefined && await getSession()) {
-      return <PageView page={null} tagPath={parsed.tagPath} slug="" isEditMode={false} nowMs={nowMs} />;
-    }
-
     if (isWithin(parsed.tagPath, 'ideas')) {
-      const defaultSort = getSortOrder(tagSegments);
-      const sort = categorySort(query, defaultSort);
       const pages = await getIdeasPages(parsed.tagPath);
       return (
         <>
           <JsonLd data={categoryLd(categoryName, categoryUrl, pages, tag?.description)} />
-          <Suspense fallback={<PageSkeleton />}><IdeasView tagPath={tagSegments} pages={pages} sort={sort} sorts={sortControls(taxonomy, parsed.tagPath, sort, defaultSort)} /></Suspense>
+          <Suspense fallback={<PageSkeleton />}><IdeasView tagPath={tagSegments} pages={pages} /></Suspense>
         </>
       );
     }
     // Pages filed directly here, and only those: the section cards list what
     // each subcategory holds, so a container does not flatten its subtree into
-    // a second grid beneath them. Count, sort, facets, letter and cards are
-    // `wiki-formant/category`, the view miow's wikis draw too.
-    const { sections: subcategories, listing } = await categoryView(
+    // a second grid beneath them. Read in both orders, so the browser sorts as the
+    // store does; one card object a page, so the payload carries each once.
+    const view = (sort: CategorySort) => categoryView(
       { tree: TAG_TREE, taxonomy, pages: { list: (t, { sort, limit }) => getCategoryPages(t, sort, limit), subtree: getSubtreeRefs } },
-      parsed.tagPath, query, { href: pagePath },
+      parsed.tagPath, { sort }, { href: pagePath },
     );
+    const [byTitle, byRecent] = await Promise.all([view('title'), view('recent')]);
+    const cards = new Map(byTitle.all.map(p => [p.id, cardPage(p)]));
+    const pages = { title: [...cards.values()], recent: byRecent.all.flatMap(p => cards.get(p.id) ?? []) };
+    const subcategories = byTitle.sections;
     // A hub article heads its own category, so the pointer to a main article
     // elsewhere is only for the categories that don't have one.
     const hub = await withProcessedContent(await getCategoryHub(parsed.tagPath));
@@ -436,9 +445,9 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     return (
       <>
         {hub && <JsonLd data={pageLd(hub, categoryUrl, await getTitleIndex()).article} />}
-        <JsonLd data={categoryLd(categoryName, categoryUrl, listing.pages.length ? listing.pages : subcategories, tag?.description)} />
+        <JsonLd data={categoryLd(categoryName, categoryUrl, cards.size ? pages[getSortOrder(tagSegments)] : subcategories, tag?.description)} />
         <CategoryView
-          tagPath={tagSegments} listing={listing} subcategories={subcategories} mainArticle={mainArticle}
+          tagPath={tagSegments} pages={pages} subcategories={subcategories} mainArticle={mainArticle}
           hub={hub} news={hub ? tickerNews(await getNews()) : []} nowMs={nowMs}
         />
       </>
@@ -491,7 +500,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
     <>
       {ld && <JsonLd data={ld.article} />}
       {ld?.faq && <JsonLd data={ld.faq} />}
-      <PageView page={page} tagPath={parsed.tagPath} slug={parsed.slug} isEditMode={parsed.suffix === 'edit'} related={related} series={series} news={page && parsed.suffix !== 'edit' ? tickerNews(await getNews()) : []} nowMs={nowMs} />
+      <PageView page={page} tagPath={parsed.tagPath} slug={parsed.slug === NEW_PAGE_SLUG ? '' : parsed.slug} isEditMode={parsed.suffix === 'edit'} related={related} series={series} news={page && parsed.suffix !== 'edit' ? tickerNews(await getNews()) : []} nowMs={nowMs} />
     </>
   );
 }

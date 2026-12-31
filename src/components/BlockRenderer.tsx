@@ -30,7 +30,7 @@ import {
 import { processHtml } from '@/lib/html';
 import { useFetch } from '@/hooks';
 import { Badge, TipJarQr } from '@/components/ui';
-import type { WikiPage, PageMetadata } from '@/types';
+import type { CardPage, PageMetadata } from '@/types';
 import { RSS_LIMIT, type Block, type ListBlock, type AssetPriceBlock, type NetworkChartBlock, type RssFeedBlock, type InfoboxBlock, type AtomicBlock, type TipJarBlock, type BannerVariant } from '@/types/blocks';
 import { getMetadataKeys } from '@/lib/tags';
 import { metadataRows } from '@/lib/taxonomy';
@@ -70,7 +70,7 @@ export const pageCover: CoverFn = ({ href, picture }) => (
  * a heading, and it says its status, where a card met elsewhere says its age and
  * its section.
  */
-export const PageCard = memo(function PageCard({ page, listed = false }: { page: WikiPage; listed?: boolean }) {
+export const PageCard = memo(function PageCard({ page, listed = false }: { page: CardPage; listed?: boolean }) {
   const now = useNow();
   const leafTag = findTagByPath(page.tagPath.split('/'));
   const href = pagePath(page.tagPath, page.slug);

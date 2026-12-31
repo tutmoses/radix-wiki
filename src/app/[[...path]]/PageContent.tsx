@@ -10,6 +10,7 @@ import { Pencil, Plus, Rss } from 'lucide-react';
 import { BlockRenderer, findInfobox, infoboxHasContent, InfoboxSidebar, PageCard, pageCover } from '@/components/BlockRenderer';
 import { UserAvatar } from '@/components/UserAvatar';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
+import { Queried } from '@/components/Queried';
 import { NewsTicker } from '@/components/NewsTicker';
 import { AuthRequired } from '@/components/AuthRequired';
 import { ClaimRoles } from './ClaimRoles';
@@ -22,16 +23,17 @@ import { PageBanner } from 'wiki-formant/banner';
 import { seeAlsoHeading, slugifyHeading } from 'wiki-formant/headings';
 import { SITE_NAME, SITE_URL } from '@/lib/site';
 import { AGO, useNow } from '@/lib/now';
-import { findTagByPath, isWithin } from '@/lib/tags';
-import type { SharedFacet } from '@/lib/taxonomy';
+import { NEW_PAGE_SLUG } from '@/lib/path';
+import { findTagByPath, getSortOrder, isWithin } from '@/lib/tags';
+import { taxonomy, type SharedFacet } from '@/lib/taxonomy';
 import { freshnessBanner, relativeTime } from 'wiki-formant/freshness';
 import { ArticleMeta, CategoryListing, PageWithInfobox, RelatedPages as SeeAlso, SectionIndex } from 'wiki-formant/react-server';
 import { RailHeadings } from 'wiki-formant/react';
 import { pageHeadings } from '@/lib/html';
 import type { NewsItem } from '@/lib/news';
-import type { CategorySection, Listing } from 'wiki-formant/category';
+import { categorySort, narrowPages, type CategoryQuery, type CategorySection, type CategorySort } from 'wiki-formant/category';
 import { defaultHref } from 'wiki-formant/taxonomy';
-import type { WikiPage } from '@/types';
+import type { CardPage, WikiPage } from '@/types';
 
 const LazyPageEditor = dynamic(() => import('./PageEditor'), {
   ssr: false,
@@ -171,12 +173,30 @@ export function HomepageView({ page, news = [] }: { page: WikiPage | null; news?
 export function NewPageControl({ tagPath, noun = 'Page' }: { tagPath: string; noun?: string }) {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) return null;
-  return <Link href={`/${tagPath}?new`} prefetch={false}><Button size="sm"><Plus size={16} />New {noun}</Button></Link>;
+  return <Link href={`/${tagPath}/${NEW_PAGE_SLUG}`} prefetch={false}><Button size="sm"><Plus size={16} />New {noun}</Button></Link>;
 }
 
 // ========== CATEGORY VIEW ==========
-export function CategoryView({ tagPath, listing: found, subcategories, mainArticle, hub, news, nowMs }: {
-  tagPath: string[]; listing: Listing<WikiPage>;
+/** A category's pages, narrowed and ordered by the query string. */
+function CategoryPages({ tagPath, name, pages, query }: { tagPath: string[]; name: string; pages: Record<CategorySort, CardPage[]>; query: CategoryQuery }) {
+  const fallback = getSortOrder(tagPath);
+  const sort = categorySort(query, fallback);
+  const listing = narrowPages(taxonomy, tagPath.join('/'), pages[sort], query, { sort, fallback });
+  return (
+    <CategoryListing listing={listing} name={name} link={Link}>
+      {listing.pages.length > 0 && (
+        <div className="category-grid">
+          {listing.pages.map(p => <PageCard key={p.id} page={p} listed />)}
+        </div>
+      )}
+    </CategoryListing>
+  );
+}
+
+export function CategoryView({ tagPath, pages, subcategories, mainArticle, hub, news, nowMs }: {
+  tagPath: string[];
+  /** The category's own pages, in each order they can be read in. */
+  pages: Record<CategorySort, CardPage[]>;
   subcategories: CategorySection[]; mainArticle: PageRef | null; hub: WikiPage | null;
   /** The ticker under the hub's banner. */
   news: NewsItem[];
@@ -194,16 +214,11 @@ export function CategoryView({ tagPath, listing: found, subcategories, mainArtic
   const hubControls = <div className="row-lg justify-end empty:hidden">{controlItems}</div>;
   // A category with no pages of its own and no subcategories still needs to
   // say so, and to offer the create control.
-  const listing = (found.total > 0 || (!hub && subcategories.length === 0)) && (
+  const name = categoryLabel(tag?.name ?? '') || tagPath.at(-1) || 'this section';
+  const listing = (pages.title.length > 0 || (!hub && subcategories.length === 0)) && (
     <div className="stack">
       {hub && hubControls}
-      <CategoryListing listing={found} name={categoryLabel(tag?.name ?? '') || tagPath.at(-1) || 'this section'} link={Link}>
-        {found.pages.length > 0 && (
-          <div className="category-grid">
-            {found.pages.map(p => <PageCard key={p.id} page={p} listed />)}
-          </div>
-        )}
-      </CategoryListing>
+      <Queried>{query => <CategoryPages tagPath={tagPath} name={name} pages={pages} query={query} />}</Queried>
     </div>
   );
   const sections = subcategories.length > 0 && (

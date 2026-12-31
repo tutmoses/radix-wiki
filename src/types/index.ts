@@ -42,6 +42,9 @@ export type WikiPage = Omit<WikiPageRow, 'content' | 'metadata' | 'siteId'> & {
   snippet?: string | null;
 };
 
+/** What a page's card shows, and what its category's facets count. */
+export type CardPage = Pick<WikiPage, 'id' | 'title' | 'slug' | 'tagPath' | 'bannerImage' | 'updatedAt' | 'metadata' | 'snippet'> & Partial<Pick<WikiPage, 'content'>>;
+
 export type WikiPageInput = {
   slug?: string;
   title: string;

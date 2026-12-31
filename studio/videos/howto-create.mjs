@@ -11,7 +11,7 @@ export const meta = { name: "howto-create", title: "How to create a page" };
 const SECTION = "/contents/resources";
 
 export default async (ctx) => howto(ctx, {
-  title: "Create a page", path: SECTION, as: await ctx.data.account("Sam"), warm: [`${SECTION}?new`],
+  title: "Create a page", path: SECTION, as: await ctx.data.account("Sam"), warm: [`${SECTION}/new`],
   items: ["Open the category it belongs in", "Give it a title", "Write it, with its key facts beside it", "Create it"],
 }, async (s) => {
   // ① Category
