@@ -73,6 +73,16 @@ const isHidden = (tagPath: string | undefined) => !!tagPath && TAG_TREE.resolve(
 /** The layout's title template appends this; `placedTitle` counts it. */
 const TITLE_SUFFIX = ` | ${SITE_NAME}`;
 
+/**
+ * 404s a missing page, unless a signed-in reader is at an address that creates one:
+ * New Page's or an `/edit`. Only those read the session, since the build prerenders
+ * neither: a page's own address may be prerendered, and once its page is deleted or
+ * moved, a session read fails the re-render and the old copy is served for good.
+ */
+async function requireCreator({ slug, suffix }: ReturnType<typeof parsePath>) {
+  if ((suffix !== 'edit' && slug !== NEW_PAGE_SLUG) || !await getSession()) notFound();
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { path } = await params;
   const parsed = parsePath(path);
@@ -147,13 +157,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   let page = null;
   if (parsed.type === 'page') page = await getPage(parsed.tagPath, parsed.slug);
 
-  // Missing page: 404 for unauthenticated visitors (incl. crawlers); for logged-in users render the
-  // page-creation editor with noindex metadata so the URL still becomes a real 404 in GSC.
   if (parsed.type === 'page' && !page) {
-    const session = await getSession();
-    if (!session) notFound();
+    await requireCreator(parsed);
     return {
-      title: await findDeletion(parsed.tagPath, parsed.slug) ? 'Deleted page' : 'New page',
+      title: 'New page',
       description: 'Create a new page on RADIX Wiki.',
       robots: NOINDEX_ROBOTS,
       alternates: { canonical: pageUrl(parsed.tagPath, parsed.slug) },
@@ -463,8 +470,7 @@ async function renderRoute({ params, searchParams }: Props, nowMs: number) {
 
   const rawPage = await getPage(parsed.tagPath, parsed.slug);
   if (!rawPage) {
-    const session = await getSession();
-    if (!session) notFound();
+    await requireCreator(parsed);
     // A deleted page's address points at the history that can restore it, not at a new page.
     if (await findDeletion(parsed.tagPath, parsed.slug)) {
       return (
