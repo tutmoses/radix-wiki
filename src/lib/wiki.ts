@@ -217,12 +217,14 @@ export const getSiblingPages = cached('getSiblingPages', (tagPath: string) => li
  */
 export const getSubtreeRefs = cached('getSubtreeRefs', (tagPath: string) => store.subtree(tagPath), tagPath => [pageTag(tagPath)]);
 
-/** Every page's title by its address, so structured data can name the pages an article links to.
- *  Every save busts it through the homepage's tag. */
+/**
+ * Every page's title by its address, so structured data can name the pages an
+ * article links to. Under `wiki` alone, as `getSiblingPages` is: every article
+ * reads it, so under the homepage's tag any save would re-render them all.
+ */
 export const getTitleIndex = cached('getTitleIndex',
   async (): Promise<Record<string, string>> =>
     Object.fromEntries((await store.refs()).map(r => [pagePath(r.tagPath, r.slug), r.title])),
-  () => [CORPUS_TAG],
 );
 
 /** Title-only lookup — a category's main article usually lives in another category. */
