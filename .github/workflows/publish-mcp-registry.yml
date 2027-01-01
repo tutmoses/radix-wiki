@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   publish:
-    uses: tutmoses/wiki-formant/.github/workflows/publish-mcp-registry.yml@073b00a67027f25f8a42b3c51a32df7e8e0d2bb2 # main
+    uses: tutmoses/wiki-formant/.github/workflows/publish-mcp-registry.yml@c6d112902d2b31b5317f9b77ee74f482c7b8cb2e # main
     with: { domain: radix.wiki }
     secrets:
       MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
